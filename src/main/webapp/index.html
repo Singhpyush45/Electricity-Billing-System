@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Electricity Billing System — Web Portal</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #64748b;
+      --line: #e2e8f0; --accent: #2563eb; --accent-dark: #1d4ed8;
+      --ok: #15803d; --ok-bg: #dcfce7; --warn: #b45309; --warn-bg: #fef3c7;
+      --err: #b91c1c; --err-bg: #fee2e2;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+    header { background: var(--ink); color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+    .user-bar { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #cbd5e1; }
+    main { max-width: 1120px; margin: 24px auto; padding: 0 18px 40px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    .stat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .stat-val { font-size: 24px; font-weight: 700; margin-top: 6px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tab { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; font-weight: 600; font-size: 13px; }
+    .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    h2, h3 { margin: 0 0 14px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    input, select { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; }
+    button { padding: 9px 14px; border: none; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; }
+    button:hover { background: var(--accent-dark); }
+    button.sec { background: #475569; }
+    button.ok { background: var(--ok); }
+    button.err { background: var(--err); }
+    button.sm { padding: 5px 10px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+    th { font-size: 12px; text-transform: uppercase; color: var(--muted); background: #f8fafc; }
+    .table-wrap { overflow-x: auto; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .b-paid, .b-VERIFIED { background: var(--ok-bg); color: var(--ok); }
+    .b-unpaid, .b-PENDING { background: var(--warn-bg); color: var(--warn); }
+    .b-FAILED, .b-CANCELLED { background: var(--err-bg); color: var(--err); }
+    .toast { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 13px; display: none; }
+    .toast.show { display: block; }
+    .toast.info { background: #dbeafe; color: #1e40af; }
+    .toast.error { background: var(--err-bg); color: var(--err); }
+    .hidden { display: none !important; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal { background: #fff; border-radius: 12px; max-width: 560px; width: 100%; padding: 22px; max-height: 90vh; overflow-y: auto; }
+    .receipt-box { border: 1px solid var(--line); border-radius: 8px; padding: 16px; font-size: 13px; }
+    .receipt-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+    .receipt-total { font-weight: 700; font-size: 16px; border-top: 2px solid var(--ink); margin-top: 8px; padding-top: 8px; display: flex; justify-content: space-between; }
+    @media print {
+      body * { visibility: hidden; }
+      #receiptModal, #receiptModal * { visibility: visible; }
+      #receiptModal { position: static; background: none; padding: 0; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span>Electricity Billing System</span>
+    </div>
+    <div class="user-bar">
+      <span id="sessionLabel">Not signed in</span>
+      <button id="btnLogout" class="sec sm hidden" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="toast" class="toast"></div>
+
+    <!-- Auth Panel -->
+    <section id="authSection" class="card" style="max-width:440px;margin:48px auto;">
+      <h2>Sign In to Portal</h2>
+      <div style="display:grid;gap:10px;">
+        <input id="loginUser" placeholder="Username" value="admin" />
+        <input id="loginPass" type="password" placeholder="Password" />
+        <select id="loginRole"><option value="Admin">Admin</option><option value="Customer">Customer</option></select>
+        <button onclick="login()">Sign In</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:12px;">Default Admin: <strong>admin</strong> / <strong>Admin@123</strong></p>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="appSection" class="hidden">
+      <div class="grid-4">
+        <div class="card"><div class="stat-label">Customers</div><div class="stat-val" id="kpiCustomers">0</div></div>
+        <div class="card"><div class="stat-label">Total Billed</div><div class="stat-val" id="kpiBilled">Rs 0.00</div></div>
+        <div class="card"><div class="stat-label">Collected (Verified)</div><div class="stat-val" id="kpiCollected">Rs 0.00</div></div>
+        <div class="card"><div class="stat-label">Unpaid Bills</div><div class="stat-val" id="kpiUnpaid">0</div></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="billsTab" onclick="switchTab('billsTab', this)">Bills & Receipts</button>
+        <button class="tab" data-tab="paymentsTab" onclick="switchTab('paymentsTab', this)">Payment Audit Log</button>
+        <button class="tab" data-tab="customersTab" onclick="switchTab('customersTab', this)">Customers</button>
+        <button class="tab admin-only" data-tab="actionsTab" onclick="switchTab('actionsTab', this)">Admin Operations</button>
+        <button class="sec" style="margin-left:auto;" onclick="refreshAll()">Refresh Data</button>
+      </div>
+
+      <!-- Bills Tab -->
+      <div id="billsTab" class="card">
+        <h3>Monthly Bills</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Meter No</th><th>Month</th><th>Units</th><th>Total Bill</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="billsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Payments Tab -->
+      <div id="paymentsTab" class="card hidden">
+        <h3>Payment Attempts & Verification Audit Log</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Ref</th><th>Meter</th><th>Month</th><th>Amount</th><th>Method</th><th>Status</th><th>Failure Reason</th><th>Attempted</th><th>Verified</th></tr></thead>
+            <tbody id="paymentsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Customers Tab -->
+      <div id="customersTab" class="card hidden">
+        <h3>Registered Customers</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Meter No</th><th>Name</th><th>City / State</th><th>Email</th><th>Phone</th></tr></thead>
+            <tbody id="customersBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Admin Operations Tab -->
+      <div id="actionsTab" class="grid-2 hidden">
+        <div class="card">
+          <h3>Register New Customer & Meter</h3>
+          <div class="form-grid">
+            <input id="cName" placeholder="Full Name" />
+            <input id="cAddr" placeholder="Address" />
+            <input id="cCity" placeholder="City" />
+            <input id="cState" placeholder="State" />
+            <input id="cEmail" placeholder="Email" />
+            <input id="cPhone" placeholder="10-digit Phone" />
+            <select id="cBillType"><option>Normal</option><option>Industrial</option></select>
+            <select id="cMeterType"><option>Smart Meter</option><option>Electric Meter</option><option>Solar Meter</option></select>
+          </div>
+          <button style="margin-top:12px;" onclick="createCustomer()">Add Customer</button>
+        </div>
+
+        <div class="card">
+          <h3>Generate Monthly Bill</h3>
+          <div class="form-grid">
+            <select id="bMeter"></select>
+            <select id="bMonth">
+              <option>January</option><option>February</option><option>March</option><option>April</option>
+              <option>May</option><option>June</option><option>July</option><option>August</option>
+              <option>September</option><option>October</option><option>November</option><option>December</option>
+            </select>
+            <input id="bUnits" type="number" min="0" placeholder="Units Consumed (kWh)" />
+          </div>
+          <button style="margin-top:12px;" onclick="generateBill()">Generate Bill</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Printable Receipt Modal -->
+  <div id="receiptModal" class="modal-bg hidden">
+    <div class="modal">
+      <div id="receiptContent" class="receipt-box"></div>
+      <div class="no-print" style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
+        <button class="ok" onclick="window.print()">Print / Save PDF</button>
+        <button class="sec" onclick="closeModal('receiptModal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment Verification Modal -->
+  <div id="payModal" class="modal-bg hidden">
+    <div class="modal">
+      <h3>Verify Payment Attempt</h3>
+      <div id="payInfo" class="receipt-box" style="margin-bottom:12px;"></div>
+      <input id="otpInput" placeholder="Enter 6-digit verification code" />
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+        <button class="ok" onclick="verifyPayment()">Verify & Pay</button>
+        <button class="err" onclick="failPayment()">Simulate Failure</button>
+        <button class="sec" onclick="cancelPayment()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let activeAttempt = null;
+    const fmt = n => 'Rs ' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function notify(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'toast show ' + (isError ? 'error' : 'info');
+      setTimeout(() => el.classList.remove('show'), 4500);
+    }
+
+    function switchTab(id, btn) {
+      ['billsTab','paymentsTab','customersTab','actionsTab'].forEach(t => document.getElementById(t).classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || ('Request failed: ' + res.status));
+      return data;
+    }
+
+    async function login() {
+      try {
+        const body = new URLSearchParams({
+          username: document.getElementById('loginUser').value,
+          password: document.getElementById('loginPass').value,
+          role: document.getElementById('loginRole').value
+        });
+        const data = await api('/api/auth/login', { method: 'POST', body });
+        currentUser = data;
+        document.getElementById('authSection').classList.add('hidden');
+        document.getElementById('appSection').classList.remove('hidden');
+        document.getElementById('btnLogout').classList.remove('hidden');
+        document.getElementById('sessionLabel').textContent = data.message;
+        document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', data.role !== 'Admin'));
+        notify(data.message);
+        await refreshAll();
+      } catch (e) { notify(e.message, true); }
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      location.reload();
+    }
+
+    async function refreshAll() {
+      try {
+        const [customers, bills, payments] = await Promise.all([
+          api('/api/customers'), api('/api/bills'), api('/api/payments')
+        ]);
+        renderCustomers(customers);
+        renderBills(bills);
+        renderPayments(payments);
+        const totalBilled = bills.reduce((s, b) => s + Number(b.totalBill || 0), 0);
+        const totalCollected = bills.filter(b => b.status === 'Paid').reduce((s, b) => s + Number(b.totalBill || 0), 0);
+        const unpaid = bills.filter(b => b.status !== 'Paid').length;
+        document.getElementById('kpiCustomers').textContent = customers.length;
+        document.getElementById('kpiBilled').textContent = fmt(totalBilled);
+        document.getElementById('kpiCollected').textContent = fmt(totalCollected);
+        document.getElementById('kpiUnpaid').textContent = unpaid;
+      } catch (e) { notify(e.message, true); }
+    }
+
+    function renderCustomers(list) {
+      document.getElementById('customersBody').innerHTML = list.map(c =>
+        `<tr><td><strong>${c.meterNo}</strong></td><td>${c.name}</td><td>${c.city}, ${c.state}</td><td>${c.email}</td><td>${c.phone}</td></tr>`
+      ).join('') || '<tr><td colspan="5">No customers found.</td></tr>';
+
+      const sel = document.getElementById('bMeter');
+      if (sel) sel.innerHTML = list.map(c => `<option value="${c.meterNo}">${c.meterNo} — ${c.name}</option>`).join('');
+    }
+
+    function renderBills(list) {
+      document.getElementById('billsBody').innerHTML = list.map(b => {
+        const paid = b.status === 'Paid';
+        return `<tr>
+          <td><strong>${b.meterNo}</strong></td><td>${b.month}</td><td>${b.units} kWh</td>
+          <td>${fmt(b.totalBill)}</td>
+          <td><span class="badge ${paid ? 'b-paid' : 'b-unpaid'}">${b.status}</span></td>
+          <td style="display:flex;gap:6px;">
+            <button class="sm sec" onclick="openReceipt('${b.meterNo}','${b.month}')">Receipt</button>
+            ${!paid ? `<button class="sm ok" onclick="startPayment('${b.meterNo}','${b.month}')">Pay Now</button>` : ''}
+          </td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="6">No bills generated yet.</td></tr>';
+    }
+
+    function renderPayments(list) {
+      document.getElementById('paymentsBody').innerHTML = list.map(p =>
+        `<tr>
+          <td><strong>${p.transactionRef}</strong></td><td>${p.meterNo}</td><td>${p.month}</td>
+          <td>${fmt(p.amount)}</td><td>${p.paymentMethod}</td>
+          <td><span class="badge b-${p.status}">${p.status}</span></td>
+          <td>${p.failureReason || '-'}</td><td>${p.attemptedAt || '-'}</td><td>${p.verifiedAt || '-'}</td>
+        </tr>`
+      ).join('') || '<tr><td colspan="9">No payment attempts yet.</td></tr>';
+    }
+
+    async function createCustomer() {
+      try {
+        const body = new URLSearchParams({
+          name: cName.value, address: cAddr.value, city: cCity.value, state: cState.value,
+          email: cEmail.value, phone: cPhone.value, billType: cBillType.value, meterType: cMeterType.value
+        });
+        const res = await api('/api/customers', { method: 'POST', body });
+        notify(`Customer added! Assigned Meter No: ${res.meterNo}`);
+        await refreshAll();
+      } catch (e) { notify(e.message, true); }
+    }
+
+    async function generateBill() {
+      try {
+        const body = new URLSearchParams({ meterNo: bMeter.value, month: bMonth.value, units: bUnits.value });
+        const res = await api('/api/bills', { method: 'POST', body });
+        notify(`Bill generated (${res.billType}): ${fmt(res.total)}`);
+        await refreshAll();
+      } catch (e) { notify(e.message, true); }
+    }
+
+    async function openReceipt(meterNo, month) {
+      try {
+        const r = await api(`/api/bills/receipt?meterNo=${encodeURIComponent(meterNo)}&month=${encodeURIComponent(month)}`);
+        const breakdownRows = Object.entries(r.breakdown || {})
+          .map(([k, v]) => `<div class="receipt-row"><span>${k}</span><span>${fmt(v)}</span></div>`).join('');
+        const c = r.customer || {};
+        const m = r.meter || {};
+        const p = r.verifiedPayment;
+        document.getElementById('receiptContent').innerHTML = `
+          <h3 style="text-align:center;margin-bottom:4px;">ELECTRICITY BILL RECEIPT</h3>
+          <p style="text-align:center;color:var(--muted);margin-top:0;">${r.bill.month} — ${r.billType} Tariff</p>
+          <div class="receipt-row"><span>Customer</span><strong>${c.name || '-'} (${r.bill.meterNo})</strong></div>
+          <div class="receipt-row"><span>Address</span><span>${c.address || '-'}, ${c.city || ''}</span></div>
+          <div class="receipt-row"><span>Meter</span><span>${m.type || '-'} / Phase ${m.phaseCode || '-'}</span></div>
+          <div class="receipt-row"><span>Units Consumed</span><strong>${r.bill.units} kWh</strong></div>
+          <h4 style="margin:12px 0 4px;">Charges Breakdown</h4>
+          ${breakdownRows}
+          <div class="receipt-total"><span>Total Payable (${r.bill.status})</span><span>${fmt(r.bill.totalBill)}</span></div>
+          ${p ? `<p style="font-size:12px;color:var(--ok);margin-top:10px;">Verified Payment Ref: <strong>${p.transactionRef}</strong> (${p.paymentMethod}) at ${p.verifiedAt}</p>` : ''}
+        `;
+        document.getElementById('receiptModal').classList.remove('hidden');
+      } catch (e) { notify(e.message, true); }
+    }
+
+    async function startPayment(meterNo, month) {
+      try {
+        const body = new URLSearchParams({ meterNo, month, paymentMethod: 'UPI / Web Portal' });
+        activeAttempt = await api('/api/payments/initiate', { method: 'POST', body });
+        document.getElementById('payInfo').innerHTML = `
+          <div class="receipt-row"><span>Transaction Ref</span><strong>${activeAttempt.transactionRef}</strong></div>
+          <div class="receipt-row"><span>Bill</span><span>${activeAttempt.meterNo} — ${activeAttempt.month}</span></div>
+          <div class="receipt-row"><span>Amount</span><strong>${fmt(activeAttempt.amount)}</strong></div>
+          <div class="receipt-row"><span>Demo OTP Code</span><strong style="color:var(--accent);">${activeAttempt.verificationCode}</strong></div>
+        `;
+        document.getElementById('otpInput').value = '';
+        document.getElementById('payModal').classList.remove('hidden');
+        await refreshAll();
+      } catch (e) { notify(e.message, true); }
+    }
+
+    async function verifyPayment() {
+      try {
+        const body = new URLSearchParams({ transactionRef: activeAttempt.transactionRef, verificationCode: otpInput.value });
+        const res = await api('/api/payments/verify', { method: 'POST', body });
+        closeModal('payModal');
+        notify(`Payment ${res.transactionRef} VERIFIED! Bill marked Paid.`);
+        await refreshAll();
+      } catch (e) { closeModal('payModal'); notify(e.message, true); await refreshAll(); }
+    }
+
+    async function failPayment() {
+      try {
+        const body = new URLSearchParams({ transactionRef: activeAttempt.transactionRef, reason: 'Simulated gateway decline' });
+        await api('/api/payments/fail', { method: 'POST', body });
+        closeModal('payModal');
+        notify('Payment marked FAILED. Bill remains Not Paid.', true);
+        await refreshAll();
+      } catch (e) { notify(e.message, true); }
+    }
+
+    async function cancelPayment() {
+      try {
+        const body = new URLSearchParams({ transactionRef: activeAttempt.transactionRef });
+        await api('/api/payments/cancel', { method: 'POST', body });
+        closeModal('payModal');
+        notify('Payment cancelled. Bill remains Not Paid.');
+        await refreshAll();
+      } catch (e) { notify(e.message, true); }
+    }
+  </script>
+</body>
+</html>

@@ -1,4 +1,17 @@
+target/
 build/
 dist/
-nbproject/private/
 *.class
+*.jar
+*.war
+
+# Local secrets (NEVER commit real DB credentials)
+db.properties
+src/main/resources/db.properties
+.env
+
+.idea/
+*.iml
+.vscode/
+nbproject/private/
+.DS_Store

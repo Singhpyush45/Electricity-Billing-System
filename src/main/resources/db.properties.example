@@ -1,0 +1,5 @@
+# Copy this file to ./db.properties (git-ignored) and enter your local MySQL credentials,
+# or set environment variables: EBS_DB_URL, EBS_DB_USER, EBS_DB_PASSWORD
+db.url=jdbc:mysql://localhost:3306/ebs?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+db.user=YOUR_MYSQL_USERNAME
+db.password=YOUR_MYSQL_PASSWORD
