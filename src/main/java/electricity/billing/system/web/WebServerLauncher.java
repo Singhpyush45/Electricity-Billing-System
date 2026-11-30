@@ -16,9 +16,11 @@ import org.apache.tomcat.util.descriptor.web.FilterMap;
 
 public final class WebServerLauncher {
 
-    public static void main(String[] args) throws LifecycleException {
-        int port = Integer.parseInt(System.getenv().getOrDefault("EBS_WEB_PORT", "8080"));
+    private WebServerLauncher() {}
+
+    public static Tomcat startServer(int port) throws LifecycleException, IOException {
         Tomcat tomcat = new Tomcat();
+        tomcat.setBaseDir(Files.createTempDirectory("ebs-tomcat-").toAbsolutePath().toString());
         tomcat.setPort(port);
         tomcat.getConnector();
 
@@ -66,6 +68,12 @@ public final class WebServerLauncher {
         ctx.addServletMappingDecoded("/api/payments/*", "PaymentServlet");
 
         tomcat.start();
+        return tomcat;
+    }
+
+    public static void main(String[] args) throws LifecycleException, IOException {
+        int port = Integer.parseInt(System.getenv().getOrDefault("EBS_WEB_PORT", "8080"));
+        Tomcat tomcat = startServer(port);
         System.out.println("EBS Servlet Portal READY at http://localhost:" + port);
         tomcat.getServer().await();
     }

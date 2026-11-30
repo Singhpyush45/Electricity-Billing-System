@@ -258,7 +258,7 @@ Sample output from `mvn test`:
 [INFO] Running electricity.billing.system.security.PasswordHasherTest
 [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
 [INFO] Results:
-[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 ```
 
@@ -267,7 +267,7 @@ Sample output from `mvn test`:
 ## 🎯 Evaluation Rubric Mapping
 
 - **Servlet Implementation:** `AuthFilter`, `AuthServlet`, `BillServlet`, `PaymentServlet`, `WebServerLauncher`, `WEB-INF/web.xml`, and `webapp/index.html` using Jakarta Servlet 6.0 & `HttpSession` role-based access control.
-- **Code Quality, Execution & Testing:** Modular layered architecture (`UI/Web → Service → DAO → DB`), custom exception hierarchy (`EBSException`), parameterized `PreparedStatement` queries, JDBC transaction rollbacks, and 8 passing JUnit 5 tests.
+- **Code Quality, Execution & Testing:** Modular layered architecture (`UI/Web → Service → DAO → DB`), custom exception hierarchy (`EBSException`), parameterized `PreparedStatement` queries, JDBC transaction rollbacks, and 13 passing JUnit 5 tests.
 - **OOP, Collections & Multithreading:** Abstract `Person` & `Bill` hierarchies, `GenericDAO<T,K>`, `LinkedHashMap` ordered breakdown, `HashSet` meter uniqueness, `SwingWorker` (`BackgroundTask`), `Runnable` splash thread, and `synchronized` locks.
 - **Innovation / Extra Effort:** Dual Desktop + Embedded Tomcat Servlet architecture, BCrypt authentication, two-step verified payment audit logging with timestamps, and zero-secret credential resolution.
 
