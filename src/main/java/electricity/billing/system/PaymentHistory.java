@@ -2,6 +2,7 @@ package electricity.billing.system;
 
 import electricity.billing.system.model.PaymentAttempt;
 import electricity.billing.system.service.PaymentService;
+import electricity.billing.system.ui.UiTheme;
 import electricity.billing.system.util.BackgroundTask;
 import electricity.billing.system.util.MessageUtil;
 import electricity.billing.system.util.MoneyUtil;
@@ -11,6 +12,7 @@ import java.awt.print.PrinterException;
 import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.TableModel;
 
 public class PaymentHistory extends JFrame {
 
@@ -22,52 +24,47 @@ public class PaymentHistory extends JFrame {
     private final PaymentService paymentService = new PaymentService();
     private final String role;
     private final String meter;
-    private final JTable table;
+    private final JTable table = new JTable();
 
     public PaymentHistory(String role, String meter) {
-        super("Payment Attempts & Verification Audit Log");
+        super("Payment Attempts & Audit Trail");
+        UiTheme.install();
         this.role = role;
         this.meter = meter;
 
-        setSize(1050, 560);
+        setSize(1080, 560);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setLayout(new BorderLayout(0, 8));
+        setLayout(new BorderLayout());
+        getContentPane().setBackground(UiTheme.BG);
 
-        JPanel header = new JPanel(new BorderLayout());
-        header.setBackground(new Color(15, 23, 42));
-        header.setBorder(new EmptyBorder(12, 16, 12, 16));
-        JLabel title = new JLabel("Admin".equalsIgnoreCase(role)
-                ? "All Payment Attempts (Audit Trail)"
-                : "Payment History — Meter " + meter);
-        title.setForeground(Color.WHITE);
-        title.setFont(new Font("SansSerif", Font.BOLD, 16));
-        header.add(title, BorderLayout.WEST);
-        add(header, BorderLayout.NORTH);
+        add(UiTheme.headerBar(
+                "Admin".equalsIgnoreCase(role) ? "All Payment Attempts (Audit Trail)" : "Payment History — Meter " + meter,
+                "Tracks PENDING, FAILED, CANCELLED, and VERIFIED payment attempts with timestamps"),
+                BorderLayout.NORTH);
 
-        table = new JTable();
-        table.setRowHeight(26);
-        table.getTableHeader().setFont(new Font("SansSerif", Font.BOLD, 12));
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        JPanel body = new JPanel(new BorderLayout(0, 12));
+        body.setBackground(UiTheme.BG);
+        body.setBorder(new EmptyBorder(16, 20, 16, 20));
 
-        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 8));
-        JButton btnRefresh = new JButton("Refresh");
+        JScrollPane scroll = new JScrollPane(table);
+        scroll.setBorder(BorderFactory.createLineBorder(UiTheme.LINE));
+        body.add(scroll, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        footer.setOpaque(false);
+        JButton btnRefresh = UiTheme.secondaryButton("Refresh");
         btnRefresh.addActionListener(e -> loadHistory());
-        JButton btnPrint = new JButton("Print");
+        JButton btnPrint = UiTheme.primaryButton("Print Audit Log");
         btnPrint.addActionListener(e -> {
-            try {
-                table.print();
-            } catch (PrinterException ex) {
-                MessageUtil.showError(this, "Could not print: " + ex.getMessage());
-            }
+            try { table.print(); } catch (PrinterException ex) { MessageUtil.showError(this, ex.getMessage()); }
         });
-        JButton btnClose = new JButton("Close");
+        JButton btnClose = UiTheme.secondaryButton("Close");
         btnClose.addActionListener(e -> dispose());
-        footer.add(btnRefresh);
-        footer.add(btnPrint);
-        footer.add(btnClose);
-        add(footer, BorderLayout.SOUTH);
+        footer.add(btnRefresh); footer.add(btnPrint); footer.add(btnClose);
+        body.add(footer, BorderLayout.SOUTH);
 
+        add(body, BorderLayout.CENTER);
         loadHistory();
         setVisible(true);
     }
@@ -77,17 +74,17 @@ public class PaymentHistory extends JFrame {
                 () -> "Admin".equalsIgnoreCase(role)
                         ? paymentService.getAllHistory()
                         : paymentService.getHistoryForMeter(meter),
-                (List<PaymentAttempt> list) -> table.setModel(
-                        TableModelBuilder.build(COLUMNS, list, p -> new Object[] {
-                                p.getTransactionRef(),
-                                p.getMeterNo(),
-                                p.getMonth(),
-                                MoneyUtil.format(p.getAmount()),
-                                p.getPaymentMethod(),
-                                p.getStatus().name(),
-                                p.getFailureReason() == null ? "-" : p.getFailureReason(),
-                                p.getAttemptedAt(),
-                                p.getVerifiedAt() == null ? "-" : p.getVerifiedAt()
-                        })));
+                (List<PaymentAttempt> list) -> {
+                    TableModel model = TableModelBuilder.build(COLUMNS, list, p -> new Object[] {
+                            p.getTransactionRef(), p.getMeterNo(), p.getMonth(),
+                            MoneyUtil.format(p.getAmount()), p.getPaymentMethod(),
+                            p.getStatus().name(),
+                            p.getFailureReason() == null ? "-" : p.getFailureReason(),
+                            p.getAttemptedAt(),
+                            p.getVerifiedAt() == null ? "-" : p.getVerifiedAt()
+                    });
+                    table.setModel(model);
+                    UiTheme.styleTable(table, 5);
+                });
     }
 }

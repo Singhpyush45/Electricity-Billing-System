@@ -1,179 +1,164 @@
 package electricity.billing.system;
 
-import javax.swing.*;
-import java.awt.*;
-import java.awt.event.*;
 import electricity.billing.system.billing.Bill;
 import electricity.billing.system.dao.CustomerDAO;
-import electricity.billing.system.exception.EBSException;
+import electricity.billing.system.dao.MeterDAO;
 import electricity.billing.system.model.Customer;
+import electricity.billing.system.model.Meter;
 import electricity.billing.system.service.BillingService;
+import electricity.billing.system.ui.UiTheme;
 import electricity.billing.system.util.BackgroundTask;
 import electricity.billing.system.util.MessageUtil;
+import electricity.billing.system.util.MoneyUtil;
 import electricity.billing.system.util.Months;
 import electricity.billing.system.util.Validator;
-import java.util.List;
-import electricity.billing.system.util.MoneyUtil;
+import java.awt.*;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
-public class CalculateBill extends JFrame implements ActionListener{
+public class CalculateBill extends JFrame {
 
-    JTextField tfname, tfaddress, tfstate, tfunits, tfemail, tfphone;
-    JButton next, cancel;
-    JLabel lblname, labeladdress;
-    Choice meternumber, cmonth;
-    private final CustomerDAO customerDAO = new CustomerDAO();
-    private final BillingService billingService = new BillingService();
+    private final JComboBox<String> cbMeter = new JComboBox<>();
+    private final JComboBox<String> cbMonth = new JComboBox<>(Months.ALL.toArray(new String[0]));
+    private final JTextField tfUnits = new JTextField();
+    private final JLabel lblName = new JLabel("-");
+    private final JLabel lblAddress = new JLabel("-");
+    private final JLabel lblTariff = new JLabel("-");
+    private final JButton btnGenerate;
 
-    CalculateBill() {
-        setSize(700, 500);
-        setLocation(400, 150);
-        
-        JPanel p = new JPanel();
-        p.setLayout(null);
-        p.setBackground(new Color(173, 216, 230));
-        add(p);
-        
-        JLabel heading = new JLabel("Calculate Electricity Bill");
-        heading.setBounds(100, 10, 400, 25);
-        heading.setFont(new Font("Tahoma", Font.PLAIN, 24));
-        p.add(heading);
-        
-        JLabel lblmeternumber = new JLabel("Meter Number");
-        lblmeternumber.setBounds(100, 80, 100, 20);
-        p.add(lblmeternumber);
-        
-        meternumber = new Choice();
-        
-        meternumber.setBounds(240, 80, 200, 20);
-        p.add(meternumber);
-        
-        JLabel lblmeterno = new JLabel("Name");
-        lblmeterno.setBounds(100, 120, 100, 20);
-        p.add(lblmeterno);
-        
-        lblname = new JLabel("");
-        lblname.setBounds(240, 120, 100, 20);
-        p.add(lblname);
-        
-        JLabel lbladdress = new JLabel("Address");
-        lbladdress.setBounds(100, 160, 100, 20);
-        p.add(lbladdress);
-        
-        labeladdress = new JLabel();
-        labeladdress.setBounds(240, 160, 200, 20);
-        p.add(labeladdress);
-        
-        meternumber.addItemListener(new ItemListener() {
-            public void itemStateChanged(ItemEvent ie) {
-                showCustomer(meternumber.getSelectedItem());
-            }
-        });
+    public CalculateBill() {
+        super("Calculate Electricity Bill");
+        UiTheme.install();
 
-        // Load the meter numbers on a background thread, then fill the dropdown
-        BackgroundTask.run(this, customerDAO::getAllMeterNumbers, (List<String> meters) -> {
-            for (String m : meters) {
-                meternumber.add(m);
-            }
-            if (!meters.isEmpty()) {
-                showCustomer(meters.get(0));
-            }
-        });
-        
-        JLabel lblcity = new JLabel("Units Consumed");
-        lblcity.setBounds(100, 200, 100, 20);
-        p.add(lblcity);
-        
-        tfunits = new JTextField();
-        tfunits.setBounds(240, 200, 200, 20);
-        p.add(tfunits);
-        
-        JLabel lblstate = new JLabel("Month");
-        lblstate.setBounds(100, 240, 100, 20);
-        p.add(lblstate);
-        
-        cmonth = new Choice();
-        cmonth.setBounds(240, 240, 200, 20);
-        Months.fill(cmonth);
-        p.add(cmonth);
-        
-        next = new JButton("Submit");
-        next.setBounds(120, 350, 100,25);
-        next.setBackground(Color.BLACK);
-        next.setForeground(Color.WHITE);
-        next.addActionListener(this);
-        p.add(next);
-        
-        cancel = new JButton("Cancel");
-        cancel.setBounds(250, 350, 100,25);
-        cancel.setBackground(Color.BLACK);
-        cancel.setForeground(Color.WHITE);
-        cancel.addActionListener(this);
-        p.add(cancel);
-        
+        setSize(560, 520);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setResizable(false);
         setLayout(new BorderLayout());
-        
-        add(p, "Center");
-        
-        ImageIcon i1 = new ImageIcon(Splash.class.getClassLoader().getResource("icon/hicon2.jpg"));
-        Image i2 = i1.getImage().getScaledInstance(150, 300, Image.SCALE_DEFAULT);
-        ImageIcon i3 = new ImageIcon(i2);
-        JLabel image = new JLabel(i3);
-        add(image, "West");
-        
-        getContentPane().setBackground(Color.WHITE);
-        
+        getContentPane().setBackground(UiTheme.BG);
+
+        add(UiTheme.headerBar("Calculate Monthly Bill", "Exact BigDecimal tariff calculation with duplicate-bill protection"), BorderLayout.NORTH);
+
+        JPanel body = new JPanel(new BorderLayout(0, 14));
+        body.setBackground(UiTheme.BG);
+        body.setBorder(new EmptyBorder(18, 22, 18, 22));
+
+        JPanel card = UiTheme.cardPanel();
+        card.setLayout(new GridBagLayout());
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.insets = new Insets(7, 6, 7, 6);
+        gc.fill = GridBagConstraints.HORIZONTAL;
+
+        cbMeter.setPreferredSize(new Dimension(270, 34));
+        addRow(card, gc, 0, "Meter Number", cbMeter);
+
+        lblName.setFont(UiTheme.FONT_BOLD);
+        addRow(card, gc, 1, "Customer Name", lblName);
+        addRow(card, gc, 2, "Address", lblAddress);
+
+        lblTariff.setFont(UiTheme.FONT_BOLD);
+        lblTariff.setForeground(UiTheme.PRIMARY);
+        addRow(card, gc, 3, "Applied Tariff", lblTariff);
+
+        cbMonth.setPreferredSize(new Dimension(270, 34));
+        addRow(card, gc, 4, "Billing Month", cbMonth);
+
+        tfUnits.setPreferredSize(new Dimension(270, 34));
+        UiTheme.placeholder(tfUnits, "Enter units consumed (kWh)");
+        addRow(card, gc, 5, "Units Consumed", tfUnits);
+
+        body.add(card, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        footer.setOpaque(false);
+        JButton btnCancel = UiTheme.secondaryButton("Close");
+        btnCancel.addActionListener(e -> dispose());
+        btnGenerate = UiTheme.primaryButton("Generate Bill");
+        btnGenerate.addActionListener(e -> generateBill());
+        footer.add(btnCancel);
+        footer.add(btnGenerate);
+        body.add(footer, BorderLayout.SOUTH);
+
+        add(body, BorderLayout.CENTER);
+
+        BackgroundTask.run(this, () -> new CustomerDAO().getAllMeterNumbers(), (List<String> meters) -> {
+            for (String m : meters) cbMeter.addItem(m);
+            if (!meters.isEmpty()) {
+                cbMeter.addActionListener(e -> loadMeterPreview());
+                loadMeterPreview();
+            } else {
+                lblName.setText("No registered customers");
+            }
+        });
+
+        getRootPane().setDefaultButton(btnGenerate);
         setVisible(true);
     }
-    
-    public void actionPerformed(ActionEvent ae) {
-        if (ae.getSource() == next) {
-            String meter = meternumber.getSelectedItem();
-            String month = cmonth.getSelectedItem();
 
-            try {
-                if (meter == null) {
-                    throw new EBSException("No customers found. Add a customer first.");
-                }
-                int units = Validator.parseUnits(tfunits.getText());   // may throw InvalidUnitsException
+    private static void addRow(JPanel panel, GridBagConstraints gc, int row, String label, JComponent comp) {
+        gc.gridy = row;
+        gc.gridx = 0; gc.weightx = 0.36;
+        JLabel l = new JLabel(label);
+        l.setFont(UiTheme.FONT_BOLD);
+        l.setForeground(UiTheme.MUTED);
+        panel.add(l, gc);
+        gc.gridx = 1; gc.weightx = 0.64;
+        panel.add(comp, gc);
+    }
 
-                // Returns a NormalBill or an IndustrialBill - we only see the parent type Bill
-                Bill bill = billingService.generateBill(meter, month, units);
+    private void loadMeterPreview() {
+        Object sel = cbMeter.getSelectedItem();
+        if (sel == null) return;
+        String meterNo = sel.toString();
+        BackgroundTask.run(this, () -> {
+            Optional<Customer> c = new CustomerDAO().findById(meterNo);
+            Optional<Meter> m = new MeterDAO().findById(meterNo);
+            return new Preview(c.orElse(null), m.orElse(null));
+        }, p -> {
+            lblName.setText(p.customer == null ? "-" : p.customer.getName());
+            lblAddress.setText(p.customer == null ? "-" : p.customer.getAddress() + ", " + p.customer.getCity());
+            lblTariff.setText(p.meter == null ? "Normal" : p.meter.getBillType() + " (" + p.meter.getType() + ")");
+        });
+    }
 
-                StringBuilder msg = new StringBuilder();
-                msg.append("Customer Bill Updated Successfully\n\n");
-                msg.append("Bill Type: ").append(bill.getBillType()).append("\n");
-                for (Map.Entry<String, BigDecimal> charge : bill.getBreakdown().entrySet()) {
-                    msg.append(charge.getKey()).append(": ").append(MoneyUtil.format(charge.getValue())).append("\n");
-                }
-                msg.append("-----------------------------\n");
-                msg.append("Total: ").append(MoneyUtil.format(bill.calculateTotal()));
+    private void generateBill() {
+        Object sel = cbMeter.getSelectedItem();
+        if (sel == null) {
+            MessageUtil.showError(this, "No customer meter selected.");
+            return;
+        }
+        String meterNo = sel.toString();
+        String month = (String) cbMonth.getSelectedItem();
+        String rawUnits = tfUnits.getText();
 
-                MessageUtil.showInfo(this, msg.toString());
-                setVisible(false);
-            } catch (EBSException e) {
-                // InvalidUnitsException, DuplicateBillException or DatabaseException
-                MessageUtil.showError(this, e.getMessage());
+        btnGenerate.setEnabled(false);
+        BackgroundTask.run(this, () -> {
+            int units = Validator.parseUnits(rawUnits);
+            return new BillingService().generateBill(meterNo, month, units);
+        }, (Bill bill) -> {
+            StringBuilder sb = new StringBuilder();
+            sb.append("Bill Generated Successfully!\n\n");
+            sb.append("Meter: ").append(bill.getMeterNo()).append("  |  Month: ").append(bill.getMonth()).append("\n");
+            sb.append("Tariff: ").append(bill.getBillType()).append("  |  Units: ").append(bill.getUnits()).append(" kWh\n");
+            sb.append("------------------------------------\n");
+            for (Map.Entry<String, BigDecimal> entry : bill.getBreakdown().entrySet()) {
+                sb.append(String.format("%-22s : %s%n", entry.getKey(), MoneyUtil.format(entry.getValue())));
             }
-        } else {
-            setVisible(false);
-        }
+            sb.append("------------------------------------\n");
+            sb.append("TOTAL PAYABLE: ").append(MoneyUtil.format(bill.calculateTotal()));
+            MessageUtil.showInfo(this, sb.toString());
+            tfUnits.setText("");
+        }, () -> btnGenerate.setEnabled(true));
     }
-    
-    /** Shows the name and address of the selected customer. */
-    private void showCustomer(String meterNo) {
-        try {
-            customerDAO.findById(meterNo).ifPresent((Customer c) -> {
-                lblname.setText(c.getName());
-                labeladdress.setText(c.getAddress());
-            });
-        } catch (EBSException e) {
-            MessageUtil.showError(this, e);
-        }
-    }
+
+    private record Preview(Customer customer, Meter meter) {}
 
     public static void main(String[] args) {
-        new CalculateBill();
+        UiTheme.install();
+        SwingUtilities.invokeLater(CalculateBill::new);
     }
 }

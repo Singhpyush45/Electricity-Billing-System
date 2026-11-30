@@ -1,159 +1,143 @@
 package electricity.billing.system;
 
-import javax.swing.*;
-import java.awt.*;
-import java.awt.event.*;
 import electricity.billing.system.dao.CustomerDAO;
-import electricity.billing.system.exception.EBSException;
 import electricity.billing.system.model.Customer;
 import electricity.billing.system.service.MeterNumberGenerator;
+import electricity.billing.system.ui.UiTheme;
+import electricity.billing.system.util.BackgroundTask;
 import electricity.billing.system.util.MessageUtil;
 import electricity.billing.system.util.Validator;
+import java.awt.*;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
-public class NewCustomer extends JFrame implements ActionListener{
+public class NewCustomer extends JFrame {
 
-    JTextField tfname, tfaddress, tfstate, tfcity, tfemail, tfphone;
-    JButton next, cancel;
-    JLabel lblmeter;
-    NewCustomer() {
-        setSize(700, 500);
-        setLocation(400, 200);
-        
-        JPanel p = new JPanel();
-        p.setLayout(null);
-        p.setBackground(new Color(173, 216, 230));
-        add(p);
-        
-        JLabel heading = new JLabel("New Customer");
-        heading.setBounds(180, 10, 200, 25);
-        heading.setFont(new Font("Tahoma", Font.PLAIN, 24));
-        p.add(heading);
-        
-        JLabel lblname = new JLabel("Customer Name");
-        lblname.setBounds(100, 80, 100, 20);
-        p.add(lblname);
-        
-        tfname = new JTextField();
-        tfname.setBounds(240, 80, 200, 20);
-        p.add(tfname);
-        
-        JLabel lblmeterno = new JLabel("Meter Number");
-        lblmeterno.setBounds(100, 120, 100, 20);
-        p.add(lblmeterno);
-        
-        lblmeter = new JLabel("");
-        lblmeter.setBounds(240, 120, 100, 20);
-        p.add(lblmeter);
-        
-        try {
-            // unique number - checked against every meter already in the database
-            lblmeter.setText(MeterNumberGenerator.generate());
-        } catch (EBSException e) {
-            MessageUtil.showError(this, e);
-        }
-        
-        JLabel lbladdress = new JLabel("Address");
-        lbladdress.setBounds(100, 160, 100, 20);
-        p.add(lbladdress);
-        
-        tfaddress = new JTextField();
-        tfaddress.setBounds(240, 160, 200, 20);
-        p.add(tfaddress);
-        
-        JLabel lblcity = new JLabel("City");
-        lblcity.setBounds(100, 200, 100, 20);
-        p.add(lblcity);
-        
-        tfcity = new JTextField();
-        tfcity.setBounds(240, 200, 200, 20);
-        p.add(tfcity);
-        
-        JLabel lblstate = new JLabel("State");
-        lblstate.setBounds(100, 240, 100, 20);
-        p.add(lblstate);
-        
-        tfstate = new JTextField();
-        tfstate.setBounds(240, 240, 200, 20);
-        p.add(tfstate);
-        
-        JLabel lblemail = new JLabel("Email");
-        lblemail.setBounds(100, 280, 100, 20);
-        p.add(lblemail);
-        
-        tfemail = new JTextField();
-        tfemail.setBounds(240, 280, 200, 20);
-        p.add(tfemail);
-        
-        JLabel lblphone = new JLabel("Phone Number");
-        lblphone.setBounds(100, 320, 100, 20);
-        p.add(lblphone);
-        
-        tfphone = new JTextField();
-        tfphone.setBounds(240, 320, 200, 20);
-        p.add(tfphone);
-        
-        next = new JButton("Next");
-        next.setBounds(120, 390, 100,25);
-        next.setBackground(Color.BLACK);
-        next.setForeground(Color.WHITE);
-        next.addActionListener(this);
-        p.add(next);
-        
-        cancel = new JButton("Cancel");
-        cancel.setBounds(250, 390, 100,25);
-        cancel.setBackground(Color.BLACK);
-        cancel.setForeground(Color.WHITE);
-        cancel.addActionListener(this);
-        p.add(cancel);
-        
+    private final JTextField tfName, tfAddress, tfCity, tfState, tfEmail, tfPhone;
+    private final JLabel mVal;
+    private final JButton btnNext;
+    private String meterNo = "";
+
+    public NewCustomer() {
+        super("Register New Customer");
+        UiTheme.install();
+
+        setSize(580, 590);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setResizable(false);
         setLayout(new BorderLayout());
-        
-        add(p, "Center");
-        
-        ImageIcon i1 = new ImageIcon(Splash.class.getClassLoader().getResource("icon/hicon1.jpg"));
-        Image i2 = i1.getImage().getScaledInstance(150, 300, Image.SCALE_DEFAULT);
-        ImageIcon i3 = new ImageIcon(i2);
-        JLabel image = new JLabel(i3);
-        add(image, "West");
-        
-        getContentPane().setBackground(Color.WHITE);
-        
+        getContentPane().setBackground(UiTheme.BG);
+
+        add(UiTheme.headerBar("Register New Customer", "Step 1 of 2 — Customer profile & auto-assigned meter number"), BorderLayout.NORTH);
+
+        JPanel body = new JPanel(new BorderLayout(0, 14));
+        body.setBackground(UiTheme.BG);
+        body.setBorder(new EmptyBorder(18, 22, 18, 22));
+
+        // Meter Badge Banner
+        JPanel meterBanner = new JPanel(new BorderLayout());
+        meterBanner.setBackground(UiTheme.PRIMARY_SOFT);
+        meterBanner.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(147, 197, 253), 1, true),
+                new EmptyBorder(10, 16, 10, 16)));
+        JLabel mTitle = new JLabel("Auto-Assigned Meter Number");
+        mTitle.setFont(UiTheme.FONT_BOLD);
+        mTitle.setForeground(UiTheme.PRIMARY);
+        mVal = new JLabel("Generating...");
+        mVal.setFont(new Font("Consolas", Font.BOLD, 18));
+        mVal.setForeground(UiTheme.INK);
+        meterBanner.add(mTitle, BorderLayout.WEST);
+        meterBanner.add(mVal, BorderLayout.EAST);
+        body.add(meterBanner, BorderLayout.NORTH);
+
+        // Form Card
+        JPanel card = UiTheme.cardPanel();
+        card.setLayout(new GridBagLayout());
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.insets = new Insets(6, 6, 6, 6);
+        gc.fill = GridBagConstraints.HORIZONTAL;
+
+        tfName = field("e.g. Rahul Sharma");
+        tfAddress = field("House / Street / Sector");
+        tfCity = field("e.g. Greater Noida");
+        tfState = field("e.g. Uttar Pradesh");
+        tfEmail = field("name@example.com");
+        tfPhone = field("10-digit mobile number");
+
+        addRow(card, gc, 0, "Customer Name", tfName);
+        addRow(card, gc, 1, "Address", tfAddress);
+        addRow(card, gc, 2, "City", tfCity);
+        addRow(card, gc, 3, "State", tfState);
+        addRow(card, gc, 4, "Email Address", tfEmail);
+        addRow(card, gc, 5, "Phone Number", tfPhone);
+        body.add(card, BorderLayout.CENTER);
+
+        // Actions
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        footer.setOpaque(false);
+        JButton btnCancel = UiTheme.secondaryButton("Cancel");
+        btnCancel.addActionListener(e -> dispose());
+        btnNext = UiTheme.primaryButton("Save & Configure Meter →");
+        btnNext.setEnabled(false);
+        btnNext.addActionListener(e -> saveCustomer());
+        footer.add(btnCancel);
+        footer.add(btnNext);
+        body.add(footer, BorderLayout.SOUTH);
+
+        add(body, BorderLayout.CENTER);
+        getRootPane().setDefaultButton(btnNext);
+
+        BackgroundTask.run(this, MeterNumberGenerator::generate, generated -> {
+            this.meterNo = generated;
+            mVal.setText(generated);
+            btnNext.setEnabled(true);
+        });
+
         setVisible(true);
     }
-    
-    public void actionPerformed(ActionEvent ae) {
-        if (ae.getSource() == next) {
-            try {
-                String meter = lblmeter.getText();
-                if (meter.isEmpty()) {
-                    throw new EBSException("Meter number could not be generated. Check the database connection.");
-                }
-                Customer customer = new Customer(
-                        Validator.requireText("Customer Name", tfname.getText()),
-                        meter,
-                        Validator.requireText("Address", tfaddress.getText()),
-                        Validator.requireText("City", tfcity.getText()),
-                        Validator.requireText("State", tfstate.getText()),
-                        Validator.validateEmail(tfemail.getText()),
-                        Validator.validatePhone(tfphone.getText()));
 
-                // customer row + empty login row saved together in one transaction
-                new CustomerDAO().addWithLoginAccount(customer);
-
-                MessageUtil.showInfo(this, "Customer Details Added Successfully");
-                setVisible(false);
-
-                // new frame
-                new MeterInfo(meter);
-            } catch (EBSException e) {
-                MessageUtil.showError(this, e.getMessage());
-            }
-        } else {
-            setVisible(false);
-        }
+    private static JTextField field(String placeholder) {
+        JTextField tf = new JTextField();
+        tf.setPreferredSize(new Dimension(280, 34));
+        UiTheme.placeholder(tf, placeholder);
+        return tf;
     }
-    
+
+    private static void addRow(JPanel panel, GridBagConstraints gc, int row, String label, JComponent comp) {
+        gc.gridy = row;
+        gc.gridx = 0; gc.weightx = 0.34;
+        JLabel l = new JLabel(label);
+        l.setFont(UiTheme.FONT_BOLD);
+        l.setForeground(UiTheme.MUTED);
+        panel.add(l, gc);
+        gc.gridx = 1; gc.weightx = 0.66;
+        panel.add(comp, gc);
+    }
+
+    private void saveCustomer() {
+        btnNext.setEnabled(false);
+        BackgroundTask.run(this, () -> {
+            String assignedMeter = Validator.requireText("Meter Number", meterNo);
+            String name = Validator.requireText("Customer Name", tfName.getText());
+            String address = Validator.requireText("Address", tfAddress.getText());
+            String city = Validator.requireText("City", tfCity.getText());
+            String state = Validator.requireText("State", tfState.getText());
+            String email = Validator.validateEmail(tfEmail.getText());
+            String phone = Validator.validatePhone(tfPhone.getText());
+
+            Customer customer = new Customer(name, assignedMeter, address, city, state, email, phone);
+            new CustomerDAO().addWithLoginAccount(customer);
+            return customer;
+        }, saved -> {
+            MessageUtil.showInfo(this, "Customer registered! Assigned Meter No: " + saved.getMeterNo());
+            dispose();
+            new MeterInfo(saved.getMeterNo());
+        }, () -> btnNext.setEnabled(true));
+    }
+
     public static void main(String[] args) {
-        new NewCustomer();
+        UiTheme.install();
+        SwingUtilities.invokeLater(NewCustomer::new);
     }
 }

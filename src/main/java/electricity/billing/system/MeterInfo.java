@@ -1,155 +1,117 @@
 package electricity.billing.system;
 
-import javax.swing.*;
-import java.awt.*;
-import java.awt.event.*;
 import electricity.billing.system.dao.MeterDAO;
-import electricity.billing.system.exception.EBSException;
 import electricity.billing.system.model.Meter;
+import electricity.billing.system.ui.UiTheme;
+import electricity.billing.system.util.BackgroundTask;
 import electricity.billing.system.util.MessageUtil;
+import java.awt.*;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
-public class MeterInfo extends JFrame implements ActionListener{
+public class MeterInfo extends JFrame {
 
-    JTextField tfname, tfaddress, tfstate, tfcity, tfemail, tfphone;
-    JButton next, cancel;
-    JLabel lblmeter;
-    Choice meterlocation, metertype, phasecode, billtype;
-    String meternumber;
-    MeterInfo(String meternumber) {
-        this.meternumber = meternumber;
-        
-        setSize(700, 500);
-        setLocation(400, 200);
-        
-        JPanel p = new JPanel();
-        p.setLayout(null);
-        p.setBackground(new Color(173, 216, 230));
-        add(p);
-        
-        JLabel heading = new JLabel("Meter Information");
-        heading.setBounds(180, 10, 200, 25);
-        heading.setFont(new Font("Tahoma", Font.PLAIN, 24));
-        p.add(heading);
-        
-        JLabel lblname = new JLabel("Meter Number");
-        lblname.setBounds(100, 80, 100, 20);
-        p.add(lblname);
-        
-        JLabel lblmeternumber = new JLabel(meternumber);
-        lblmeternumber.setBounds(240, 80, 100, 20);
-        p.add(lblmeternumber);
-        
-        JLabel lblmeterno = new JLabel("Meter Location");
-        lblmeterno.setBounds(100, 120, 100, 20);
-        p.add(lblmeterno);
-        
-        meterlocation = new Choice();
-        meterlocation.add("Outside");
-        meterlocation.add("Inside");
-        meterlocation.setBounds(240, 120, 200, 20);
-        p.add(meterlocation);
-        
-        JLabel lbladdress = new JLabel("Meter Type");
-        lbladdress.setBounds(100, 160, 100, 20);
-        p.add(lbladdress);
-        
-        metertype = new Choice();
-        metertype.add("Electric Meter");
-        metertype.add("Solar Meter");
-        metertype.add("Smart Meter");
-        metertype.setBounds(240, 160, 200, 20);
-        p.add(metertype);
-        
-        JLabel lblcity = new JLabel("Phase Code");
-        lblcity.setBounds(100, 200, 100, 20);
-        p.add(lblcity);
-        
-        phasecode = new Choice();
-        phasecode.add("011");
-        phasecode.add("022");
-        phasecode.add("033");
-        phasecode.add("044");
-        phasecode.add("055");
-        phasecode.add("066");
-        phasecode.add("077");
-        phasecode.add("088");
-        phasecode.add("099");
-        phasecode.setBounds(240, 200, 200, 20);
-        p.add(phasecode);
-        
-        JLabel lblstate = new JLabel("Bill Type");
-        lblstate.setBounds(100, 240, 100, 20);
-        p.add(lblstate);
-        
-        billtype = new Choice();
-        billtype.add("Normal");
-        billtype.add("Industrial");
-        billtype.setBounds(240, 240, 200, 20);
-        p.add(billtype);
-        
-        JLabel lblemail = new JLabel("Days");
-        lblemail.setBounds(100, 280, 100, 20);
-        p.add(lblemail);
-        
-        JLabel lblemails = new JLabel("30 Days");
-        lblemails.setBounds(240, 280, 100, 20);
-        p.add(lblemails);
-        
-        JLabel lblphone = new JLabel("Note");
-        lblphone.setBounds(100, 320, 100, 20);
-        p.add(lblphone);
-        
-        JLabel lblphones = new JLabel("By Default Bill is calculated for 30 days only");
-        lblphones.setBounds(240, 320, 500, 20);
-        p.add(lblphones);
-        
-        next = new JButton("Submit");
-        next.setBounds(220, 390, 100,25);
-        next.setBackground(Color.BLACK);
-        next.setForeground(Color.WHITE);
-        next.addActionListener(this);
-        p.add(next);
+    private final String meterNumber;
+    private final JComboBox<String> cbLocation, cbType, cbPhase, cbBillType;
+    private final JButton btnSubmit;
 
-        
+    public MeterInfo(String meterNumber) {
+        super("Meter Configuration — " + meterNumber);
+        UiTheme.install();
+        this.meterNumber = meterNumber;
+
+        setSize(540, 490);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setResizable(false);
         setLayout(new BorderLayout());
-        
-        add(p, "Center");
-        
-        ImageIcon i1 = new ImageIcon(Splash.class.getClassLoader().getResource("icon/hicon1.jpg"));
-        Image i2 = i1.getImage().getScaledInstance(150, 300, Image.SCALE_DEFAULT);
-        ImageIcon i3 = new ImageIcon(i2);
-        JLabel image = new JLabel(i3);
-        add(image, "West");
-        
-        getContentPane().setBackground(Color.WHITE);
-        
+        getContentPane().setBackground(UiTheme.BG);
+
+        add(UiTheme.headerBar("Meter & Tariff Setup", "Step 2 of 2 — Configure hardware specs and billing tariff"), BorderLayout.NORTH);
+
+        JPanel body = new JPanel(new BorderLayout(0, 14));
+        body.setBackground(UiTheme.BG);
+        body.setBorder(new EmptyBorder(18, 22, 18, 22));
+
+        JPanel card = UiTheme.cardPanel();
+        card.setLayout(new GridBagLayout());
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.insets = new Insets(7, 6, 7, 6);
+        gc.fill = GridBagConstraints.HORIZONTAL;
+
+        JLabel meterVal = new JLabel(meterNumber);
+        meterVal.setFont(new Font("Consolas", Font.BOLD, 16));
+        meterVal.setForeground(UiTheme.PRIMARY);
+        addRow(card, gc, 0, "Meter Number", meterVal);
+
+        cbLocation = combo("Outside", "Inside");
+        addRow(card, gc, 1, "Meter Location", cbLocation);
+
+        cbType = combo("Smart Meter", "Electric Meter", "Solar Meter");
+        addRow(card, gc, 2, "Meter Type", cbType);
+
+        cbPhase = combo("011", "022", "033", "044", "055", "066", "077", "088", "099");
+        addRow(card, gc, 3, "Phase Code", cbPhase);
+
+        cbBillType = combo("Normal", "Industrial");
+        addRow(card, gc, 4, "Tariff / Bill Type", cbBillType);
+
+        JLabel cycleVal = new JLabel(Meter.DEFAULT_DAYS + " Days (Standard Monthly Cycle)");
+        cycleVal.setFont(UiTheme.FONT_BODY);
+        cycleVal.setForeground(UiTheme.MUTED);
+        addRow(card, gc, 5, "Billing Cycle", cycleVal);
+
+        body.add(card, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        footer.setOpaque(false);
+        btnSubmit = UiTheme.successButton("Complete Registration");
+        btnSubmit.addActionListener(e -> saveMeter());
+        footer.add(btnSubmit);
+        body.add(footer, BorderLayout.SOUTH);
+
+        add(body, BorderLayout.CENTER);
+        getRootPane().setDefaultButton(btnSubmit);
         setVisible(true);
     }
-    
-    public void actionPerformed(ActionEvent ae) {
-        if (ae.getSource() == next) {
-            Meter meter = new Meter(
-                    meternumber,
-                    meterlocation.getSelectedItem(),
-                    metertype.getSelectedItem(),
-                    phasecode.getSelectedItem(),
-                    billtype.getSelectedItem(),
-                    Meter.DEFAULT_DAYS);
 
-            try {
-                new MeterDAO().add(meter);
-
-                MessageUtil.showInfo(this, "Meter Information Added Successfully");
-                setVisible(false);
-            } catch (EBSException e) {
-                MessageUtil.showError(this, e.getMessage());
-            }
-        } else {
-            setVisible(false);
-        }
+    private static JComboBox<String> combo(String... items) {
+        JComboBox<String> cb = new JComboBox<>(items);
+        cb.setPreferredSize(new Dimension(260, 34));
+        return cb;
     }
-    
+
+    private static void addRow(JPanel panel, GridBagConstraints gc, int row, String label, JComponent comp) {
+        gc.gridy = row;
+        gc.gridx = 0; gc.weightx = 0.36;
+        JLabel l = new JLabel(label);
+        l.setFont(UiTheme.FONT_BOLD);
+        l.setForeground(UiTheme.MUTED);
+        panel.add(l, gc);
+        gc.gridx = 1; gc.weightx = 0.64;
+        panel.add(comp, gc);
+    }
+
+    private void saveMeter() {
+        btnSubmit.setEnabled(false);
+        BackgroundTask.run(this, () -> {
+            Meter meter = new Meter(
+                    meterNumber,
+                    (String) cbLocation.getSelectedItem(),
+                    (String) cbType.getSelectedItem(),
+                    (String) cbPhase.getSelectedItem(),
+                    (String) cbBillType.getSelectedItem(),
+                    Meter.DEFAULT_DAYS);
+            new MeterDAO().add(meter);
+            return meter;
+        }, saved -> {
+            MessageUtil.showInfo(this, "Meter " + saved.getMeterNo() + " (" + saved.getBillType() + " tariff) configured successfully!");
+            dispose();
+        }, () -> btnSubmit.setEnabled(true));
+    }
+
     public static void main(String[] args) {
-        new MeterInfo("");
+        UiTheme.install();
+        SwingUtilities.invokeLater(() -> new MeterInfo(""));
     }
 }

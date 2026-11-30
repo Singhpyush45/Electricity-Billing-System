@@ -1,181 +1,172 @@
 package electricity.billing.system;
 
-import javax.swing.*;
-import javax.swing.border.*;
-import java.awt.*;
-import java.awt.event.*;
 import electricity.billing.system.dao.LoginDAO;
-import electricity.billing.system.exception.EBSException;
 import electricity.billing.system.model.Admin;
+import electricity.billing.system.ui.UiTheme;
+import electricity.billing.system.util.BackgroundTask;
 import electricity.billing.system.util.MessageUtil;
 import electricity.billing.system.util.Validator;
+import java.awt.*;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
-public class Signup extends JFrame implements ActionListener{
+public class Signup extends JFrame {
 
-    JButton create, back;
-    Choice accountType;
-    JTextField meter, username, name;
-    JPasswordField password;
     private final LoginDAO loginDAO = new LoginDAO();
-    Signup(){
-        
-        setBounds(450, 150, 700, 400);
-        getContentPane().setBackground(Color.WHITE);
-        setLayout(null);
-        
-        JPanel panel = new JPanel();
-        panel.setBounds(30, 30, 650, 300);
-        panel.setBorder(new TitledBorder(new LineBorder(new Color(173, 216, 230), 2), "Create-Account", TitledBorder.LEADING, TitledBorder.TOP, null, new Color(172, 216, 230)));
-        panel.setBackground(Color.WHITE);
-        panel.setLayout(null);
-        panel.setForeground(new Color(34, 139, 34));
-        add(panel);
-        
-        JLabel heading = new JLabel("Create Account As");
-        heading.setBounds(100, 50, 140, 20);
-        heading.setForeground(Color.GRAY);
-        heading.setFont(new Font("Tahoma", Font.BOLD, 14));
-        panel.add(heading);
-        
-        accountType = new Choice();
-        accountType.add("Admin");
-        accountType.add("Customer");
-        accountType.setBounds(260, 50, 150, 20);
-        panel.add(accountType);
-        
-        JLabel lblmeter = new JLabel("Meter Number");
-        lblmeter.setBounds(100, 90, 140, 20);
-        lblmeter.setForeground(Color.GRAY);
-        lblmeter.setFont(new Font("Tahoma", Font.BOLD, 14));
-        lblmeter.setVisible(false);
-        panel.add(lblmeter);
-        
+    private final JComboBox<String> accountType;
+    private final JLabel lblMeter;
+    private final JTextField meter, username, name;
+    private final JPasswordField password;
+    private final JButton createBtn;
+
+    public Signup() {
+        super("Create Account — Electricity Billing System");
+        UiTheme.install();
+        setSize(520, 540);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setResizable(false);
+        setLayout(new BorderLayout());
+        getContentPane().setBackground(UiTheme.BG);
+
+        add(UiTheme.headerBar("Create Account", "Activate a customer meter login or register a new Admin"), BorderLayout.NORTH);
+
+        JPanel body = new JPanel(new GridBagLayout());
+        body.setBackground(UiTheme.BG);
+        body.setBorder(new EmptyBorder(20, 24, 24, 24));
+
+        JPanel card = UiTheme.cardPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setPreferredSize(new Dimension(440, 395));
+
+        card.add(fieldLabel("Account Type"));
+        accountType = new JComboBox<>(new String[] {"Admin", "Customer"});
+        sizeField(accountType);
+        card.add(accountType);
+        card.add(Box.createVerticalStrut(10));
+
+        lblMeter = fieldLabel("Meter Number (6-digit)");
         meter = new JTextField();
-        meter.setBounds(260, 90, 150, 20);
+        UiTheme.placeholder(meter, "Enter registered 6-digit meter number");
+        sizeField(meter);
+        lblMeter.setVisible(false);
         meter.setVisible(false);
-        panel.add(meter);
-        
-        JLabel lblusername = new JLabel("Username");
-        lblusername.setBounds(100, 130, 140, 20);
-        lblusername.setForeground(Color.GRAY);
-        lblusername.setFont(new Font("Tahoma", Font.BOLD, 14));
-        panel.add(lblusername);
-        
+        card.add(lblMeter);
+        card.add(meter);
+        card.add(Box.createVerticalStrut(10));
+
+        card.add(fieldLabel("Username"));
         username = new JTextField();
-        username.setBounds(260, 130, 150, 20);
-        panel.add(username);
-        
-        JLabel lblname = new JLabel("Name");
-        lblname.setBounds(100, 170, 140, 20);
-        lblname.setForeground(Color.GRAY);
-        lblname.setFont(new Font("Tahoma", Font.BOLD, 14));
-        panel.add(lblname);
-        
+        UiTheme.placeholder(username, "Choose a unique username");
+        sizeField(username);
+        card.add(username);
+        card.add(Box.createVerticalStrut(10));
+
+        card.add(fieldLabel("Full Name"));
         name = new JTextField();
-        name.setBounds(260, 170, 150, 20);
-        panel.add(name);
-        
-        meter.addFocusListener(new FocusListener() {
-            @Override
-            public void focusGained(FocusEvent fe) {}
-            
+        UiTheme.placeholder(name, "Full name (auto-filled for Customers)");
+        sizeField(name);
+        card.add(name);
+        card.add(Box.createVerticalStrut(10));
+
+        card.add(fieldLabel("Password (min 6 characters)"));
+        password = new JPasswordField();
+        UiTheme.placeholder(password, "Strong password (hashed with BCrypt)");
+        UiTheme.enablePasswordReveal(password);
+        sizeField(password);
+        card.add(password);
+        card.add(Box.createVerticalStrut(18));
+
+        JPanel actions = new JPanel(new GridLayout(1, 2, 10, 0));
+        actions.setOpaque(false);
+        actions.setAlignmentX(Component.LEFT_ALIGNMENT);
+        actions.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+
+        createBtn = UiTheme.primaryButton("Create Account");
+        createBtn.addActionListener(e -> submitSignup());
+        JButton backBtn = UiTheme.secondaryButton("Back to Sign In");
+        backBtn.addActionListener(e -> {
+            dispose();
+            new Login();
+        });
+        actions.add(createBtn);
+        actions.add(backBtn);
+        card.add(actions);
+
+        body.add(card);
+        add(body, BorderLayout.CENTER);
+
+        accountType.addActionListener(e -> {
+            boolean isCustomer = "Customer".equals(accountType.getSelectedItem());
+            lblMeter.setVisible(isCustomer);
+            meter.setVisible(isCustomer);
+            name.setEditable(!isCustomer);
+            name.setText("");
+            card.revalidate();
+            card.repaint();
+        });
+
+        meter.addFocusListener(new FocusAdapter() {
             @Override
             public void focusLost(FocusEvent fe) {
                 String meterNo = meter.getText().trim();
-                if (meterNo.isEmpty()) {
-                    return;
-                }
-                try {
-                    // Optional: fills the name if found, otherwise clears it
-                    name.setText(loginDAO.findNameByMeterNo(meterNo).orElse(""));
-                } catch (EBSException e) {
-                    MessageUtil.showError(Signup.this, e);
+                if (!meterNo.isEmpty() && "Customer".equals(accountType.getSelectedItem())) {
+                    BackgroundTask.run(Signup.this,
+                            () -> loginDAO.findNameByMeterNo(meterNo).orElse(""),
+                            found -> name.setText(found));
                 }
             }
         });
-        
-        
-        JLabel lblpassword = new JLabel("Password");
-        lblpassword.setBounds(100, 210, 140, 20);
-        lblpassword.setForeground(Color.GRAY);
-        lblpassword.setFont(new Font("Tahoma", Font.BOLD, 14));
-        panel.add(lblpassword);
-        
-        password = new JPasswordField();
-        password.setBounds(260, 210, 150, 20);
-        panel.add(password);
-        
-        accountType.addItemListener(new ItemListener() {
-            public void itemStateChanged(ItemEvent ae) {
-                String user = accountType.getSelectedItem();
-                if (user.equals("Customer")) {
-                    lblmeter.setVisible(true);
-                    meter.setVisible(true);
-                    name.setEditable(false);
-                } else {
-                    lblmeter.setVisible(false);
-                    meter.setVisible(false);
-                    name.setEditable(true);
-                }
-            }
-        });
-        
-        create = new JButton("Create");
-        create.setBackground(Color.BLACK);
-        create.setForeground(Color.WHITE);
-        create.setBounds(140, 260, 120, 25);
-        create.addActionListener(this);
-        panel.add(create);
 
-        back = new JButton("Back");
-        back.setBackground(Color.BLACK);
-        back.setForeground(Color.WHITE);
-        back.setBounds(300, 260, 120, 25);
-        back.addActionListener(this);
-        panel.add(back);
-        
-        ImageIcon i1 = new ImageIcon(Splash.class.getClassLoader().getResource("icon/signupImage.png"));
-        Image i2 = i1.getImage().getScaledInstance(250, 250, Image.SCALE_DEFAULT);
-        ImageIcon i3 = new ImageIcon(i2);
-        JLabel image = new JLabel(i3);
-        image.setBounds(415, 30, 250, 250);
-        panel.add(image);
-        
+        getRootPane().setDefaultButton(createBtn);
         setVisible(true);
     }
-    
-    public void actionPerformed(ActionEvent ae) {
-        if (ae.getSource() == create) {
-            String atype = accountType.getSelectedItem();
 
-            try {
-                String susername = Validator.requireText("Username", username.getText());
-                String spassword = Validator.validatePassword(new String(password.getPassword()));
+    private static JLabel fieldLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        l.setForeground(new Color(51, 65, 85));
+        l.setAlignmentX(Component.LEFT_ALIGNMENT);
+        l.setBorder(new EmptyBorder(0, 0, 4, 0));
+        return l;
+    }
 
-                if (atype.equals("Admin")) {
-                    String sname = Validator.requireText("Name", name.getText());
-                    loginDAO.createAdmin(new Admin(susername, sname), spassword);
-                } else {
-                    String smeter = Validator.requireText("Meter Number", meter.getText());
-                    loginDAO.activateCustomer(smeter, susername, spassword);
-                }
+    private static void sizeField(JComponent c) {
+        c.setAlignmentX(Component.LEFT_ALIGNMENT);
+        c.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        c.setPreferredSize(new Dimension(390, 36));
+    }
 
-                MessageUtil.showInfo(this, "Account Created Successfully");
-                setVisible(false);
-                new Login();
-            } catch (EBSException e) {
-                // InvalidInputException (empty field, username taken, meter not found)
-                // or DatabaseException - one catch handles both
-                MessageUtil.showError(this, e.getMessage());
+    private void submitSignup() {
+        String atype = (String) accountType.getSelectedItem();
+        String suser = username.getText().trim();
+        String sname = name.getText().trim();
+        String smeter = meter.getText().trim();
+        String rawPass = new String(password.getPassword());
+
+        createBtn.setEnabled(false);
+        BackgroundTask.run(this, () -> {
+            Validator.requireText("Username", suser);
+            String validPass = Validator.validatePassword(rawPass);
+            if ("Admin".equals(atype)) {
+                Validator.requireText("Full Name", sname);
+                loginDAO.createAdmin(new Admin(suser, sname), validPass);
+            } else {
+                Validator.requireText("Meter Number", smeter);
+                loginDAO.activateCustomer(smeter, suser, validPass);
             }
-        } else if (ae.getSource() == back) {
-            setVisible(false);
-            
+            return null;
+        }, ok -> {
+            MessageUtil.showInfo(this, "Account created successfully! Please sign in.");
+            dispose();
             new Login();
-        }
+        }, () -> createBtn.setEnabled(true));
     }
 
     public static void main(String[] args) {
-        new Signup();
+        UiTheme.install();
+        SwingUtilities.invokeLater(Signup::new);
     }
 }

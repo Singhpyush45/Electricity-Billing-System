@@ -1,122 +1,146 @@
 package electricity.billing.system;
 
-import javax.swing.*;
-import java.awt.*;
-import java.awt.event.*;
 import electricity.billing.system.dao.CustomerDAO;
-import electricity.billing.system.exception.EBSException;
+import electricity.billing.system.dao.MeterDAO;
 import electricity.billing.system.model.Customer;
-import electricity.billing.system.util.MessageUtil;
+import electricity.billing.system.model.Meter;
+import electricity.billing.system.ui.UiTheme;
+import electricity.billing.system.util.BackgroundTask;
+import java.awt.*;
 import java.util.Optional;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
-public class ViewInformation extends JFrame implements ActionListener{
+public class ViewInformation extends JFrame {
 
-    JButton cancel;
-    ViewInformation(String meter) {
-        setBounds(350, 150, 850, 650);
-        getContentPane().setBackground(Color.WHITE);
-        setLayout(null);
-        
-        
-        JLabel heading = new JLabel("VIEW CUSTOMER INFORMATION");
-        heading.setBounds(250, 0, 500, 40);
-        heading.setFont(new Font("Tahoma", Font.PLAIN, 20));
-        add(heading);
-        
-        JLabel lblname = new JLabel("Name");
-        lblname.setBounds(70, 80, 100, 20);
-        add(lblname);
-        
-        JLabel name = new JLabel("");
-        name.setBounds(250, 80, 100, 20);
-        add(name);
-        
-        JLabel lblmeternumber = new JLabel("Meter Number");
-        lblmeternumber.setBounds(70, 140, 100, 20);
-        add(lblmeternumber);
-        
-        JLabel meternumber = new JLabel("");
-        meternumber.setBounds(250, 140, 100, 20);
-        add(meternumber);
-        
-        JLabel lbladdress = new JLabel("Address");
-        lbladdress.setBounds(70, 200, 100, 20);
-        add(lbladdress);
-        
-        JLabel address = new JLabel("");
-        address.setBounds(250, 200, 100, 20);
-        add(address);
-        
-        JLabel lblcity = new JLabel("City");
-        lblcity.setBounds(70, 260, 100, 20);
-        add(lblcity);
-        
-        JLabel city = new JLabel("");
-        city.setBounds(250, 260, 100, 20);
-        add(city);
-        
-        JLabel lblstate = new JLabel("State");
-        lblstate.setBounds(500, 80, 100, 20);
-        add(lblstate);
-        
-        JLabel state = new JLabel("");
-        state.setBounds(650, 80, 100, 20);
-        add(state);
-        
-        JLabel lblemail = new JLabel("Email");
-        lblemail.setBounds(500, 140, 100, 20);
-        add(lblemail);
-        
-        JLabel email = new JLabel("");
-        email.setBounds(650, 140, 100, 20);
-        add(email);
-        
-        JLabel lblphone = new JLabel("Phone");
-        lblphone.setBounds(500, 200, 100, 20);
-        add(lblphone);
-        
-        JLabel phone = new JLabel("");
-        phone.setBounds(650, 200, 100, 20);
-        add(phone);
-        
-        try {
-            Optional<Customer> result = new CustomerDAO().findById(meter);
-            if (result.isPresent()) {
-                Customer c = result.get();
-                name.setText(c.getName());
-                address.setText(c.getAddress());
-                city.setText(c.getCity());
-                state.setText(c.getState());
-                email.setText(c.getEmail());
-                phone.setText(c.getPhone());
-                meternumber.setText(c.getMeterNo());
+    private final JLabel lblName = val(), lblMeter = val(), lblAddress = val(),
+            lblCity = val(), lblState = val(), lblEmail = val(), lblPhone = val();
+    private final JLabel lblLoc = val(), lblType = val(), lblPhase = val(), lblTariff = val();
+
+    public ViewInformation(String meter) {
+        super("Customer Profile — Meter " + meter);
+        UiTheme.install();
+
+        setSize(680, 520);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setLayout(new BorderLayout());
+        getContentPane().setBackground(UiTheme.BG);
+
+        add(UiTheme.headerBar("Customer Information", "Profile and assigned electricity meter details"), BorderLayout.NORTH);
+
+        JPanel body = new JPanel(new BorderLayout(0, 14));
+        body.setBackground(UiTheme.BG);
+        body.setBorder(new EmptyBorder(18, 22, 18, 22));
+
+        JPanel cards = new JPanel(new GridLayout(1, 2, 16, 0));
+        cards.setOpaque(false);
+
+        JPanel left = UiTheme.cardPanel();
+        left.setLayout(new GridBagLayout());
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.insets = new Insets(6, 4, 6, 4);
+        gc.fill = GridBagConstraints.HORIZONTAL;
+        addSectionTitle(left, gc, "Personal Details");
+        addPair(left, gc, 1, "Name", lblName);
+        lblMeter.setForeground(UiTheme.PRIMARY);
+        addPair(left, gc, 2, "Meter No", lblMeter);
+        addPair(left, gc, 3, "Address", lblAddress);
+        addPair(left, gc, 4, "City", lblCity);
+        addPair(left, gc, 5, "State", lblState);
+        addPair(left, gc, 6, "Email", lblEmail);
+        addPair(left, gc, 7, "Phone", lblPhone);
+
+        JPanel right = UiTheme.cardPanel();
+        right.setLayout(new GridBagLayout());
+        GridBagConstraints gc2 = new GridBagConstraints();
+        gc2.insets = new Insets(6, 4, 6, 4);
+        gc2.fill = GridBagConstraints.HORIZONTAL;
+        addSectionTitle(right, gc2, "Meter & Tariff");
+        addPair(right, gc2, 1, "Location", lblLoc);
+        addPair(right, gc2, 2, "Meter Type", lblType);
+        addPair(right, gc2, 3, "Phase Code", lblPhase);
+        lblTariff.setForeground(UiTheme.OK);
+        addPair(right, gc2, 4, "Bill Type", lblTariff);
+        gc2.gridy = 5; gc2.weighty = 1.0;
+        right.add(Box.createGlue(), gc2);
+
+        cards.add(left);
+        cards.add(right);
+        body.add(cards, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        footer.setOpaque(false);
+        JButton btnEdit = UiTheme.primaryButton("Edit Contact Info");
+        btnEdit.addActionListener(e -> {
+            dispose();
+            new UpdateInformation(meter);
+        });
+        JButton btnClose = UiTheme.secondaryButton("Close");
+        btnClose.addActionListener(e -> dispose());
+        footer.add(btnEdit);
+        footer.add(btnClose);
+        body.add(footer, BorderLayout.SOUTH);
+
+        add(body, BorderLayout.CENTER);
+
+        BackgroundTask.run(this, () -> {
+            Optional<Customer> c = new CustomerDAO().findById(meter);
+            Optional<Meter> m = new MeterDAO().findById(meter);
+            return new ProfileData(c.orElse(null), m.orElse(null));
+        }, data -> {
+            if (data.customer != null) {
+                lblName.setText(data.customer.getName());
+                lblMeter.setText(data.customer.getMeterNo());
+                lblAddress.setText(data.customer.getAddress());
+                lblCity.setText(data.customer.getCity());
+                lblState.setText(data.customer.getState());
+                lblEmail.setText(data.customer.getEmail());
+                lblPhone.setText(data.customer.getPhone());
             }
-        } catch (EBSException e) {
-            MessageUtil.showError(this, e);
-        }
-        
-        cancel = new JButton("Cancel");
-        cancel.setBackground(Color.BLACK);
-        cancel.setForeground(Color.WHITE);
-        cancel.setBounds(350, 340, 100, 25);
-        add(cancel);
-        cancel.addActionListener(this);
-        
-        ImageIcon i1 = new ImageIcon(Splash.class.getClassLoader().getResource("icon/viewcustomer.jpg"));
-        Image i2 = i1.getImage().getScaledInstance(600, 300, Image.SCALE_DEFAULT);
-        ImageIcon i3 = new ImageIcon(i2);
-        JLabel image = new JLabel(i3);
-        image.setBounds(20, 350, 600, 300);
-        add(image);
-        
+            if (data.meter != null) {
+                lblLoc.setText(data.meter.getLocation());
+                lblType.setText(data.meter.getType());
+                lblPhase.setText(data.meter.getPhaseCode());
+                lblTariff.setText(data.meter.getBillType());
+            }
+        });
+
         setVisible(true);
     }
-    
-    public void actionPerformed(ActionEvent ae) {
-        setVisible(false);
+
+    private static JLabel val() {
+        JLabel l = new JLabel("-");
+        l.setFont(UiTheme.FONT_BOLD);
+        l.setForeground(UiTheme.INK);
+        return l;
     }
-    
+
+    private static void addSectionTitle(JPanel p, GridBagConstraints gc, String text) {
+        gc.gridy = 0; gc.gridx = 0; gc.gridwidth = 2; gc.weightx = 1.0;
+        JLabel t = new JLabel(text);
+        t.setFont(UiTheme.FONT_SECTION);
+        t.setForeground(UiTheme.INK);
+        t.setBorder(new EmptyBorder(0, 0, 8, 0));
+        p.add(t, gc);
+        gc.gridwidth = 1;
+    }
+
+    private static void addPair(JPanel p, GridBagConstraints gc, int row, String k, JLabel v) {
+        gc.gridy = row;
+        gc.gridx = 0; gc.weightx = 0.36;
+        JLabel kl = new JLabel(k);
+        kl.setFont(UiTheme.FONT_BODY);
+        kl.setForeground(UiTheme.MUTED);
+        p.add(kl, gc);
+        gc.gridx = 1; gc.weightx = 0.64;
+        p.add(v, gc);
+    }
+
+    private record ProfileData(Customer customer, Meter meter) {}
+
     public static void main(String[] args) {
-        new ViewInformation("");
+        UiTheme.install();
+        SwingUtilities.invokeLater(() -> new ViewInformation(""));
     }
 }

@@ -1,114 +1,158 @@
 package electricity.billing.system;
 
-import electricity.billing.system.exception.EBSException;
 import electricity.billing.system.model.PaymentAttempt;
 import electricity.billing.system.service.PaymentService;
+import electricity.billing.system.ui.UiTheme;
+import electricity.billing.system.util.BackgroundTask;
 import electricity.billing.system.util.MessageUtil;
 import electricity.billing.system.util.MoneyUtil;
 import java.awt.*;
-import java.awt.event.*;
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
-public class Paytm extends JFrame implements ActionListener {
+public class Paytm extends JFrame {
 
+    private final PaymentService paymentService = new PaymentService();
     private final String meter;
     private final PaymentAttempt attempt;
-    private final PaymentService paymentService = new PaymentService();
     private final JTextField tfCode;
     private final JButton btnVerify, btnFail, btnCancel;
 
-    Paytm(String meter, PaymentAttempt attempt) {
+    public Paytm(String meter, PaymentAttempt attempt) {
         super("Payment Verification Gateway");
+        UiTheme.install();
         this.meter = meter;
         this.attempt = attempt;
 
-        setSize(560, 420);
-        setLocation(450, 180);
-        setLayout(null);
-        getContentPane().setBackground(Color.WHITE);
+        setSize(520, 500);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setLayout(new BorderLayout());
+        getContentPane().setBackground(UiTheme.BG);
 
-        JLabel title = new JLabel("Verify Electricity Bill Payment");
-        title.setFont(new Font("Tahoma", Font.BOLD, 20));
-        title.setBounds(110, 20, 360, 30);
-        add(title);
+        add(UiTheme.headerBar("Verify Electricity Bill Payment", "Two-step OTP verification before marking bill as Paid"), BorderLayout.NORTH);
 
-        addRow("Transaction Ref:", attempt.getTransactionRef(), 75);
-        addRow("Meter / Month:", attempt.getMeterNo() + " / " + attempt.getMonth(), 110);
-        addRow("Amount Payable:", MoneyUtil.format(attempt.getAmount()), 145);
-        addRow("Method / Status:", attempt.getPaymentMethod() + " (" + attempt.getStatus() + ")", 180);
-        addRow("Demo OTP Code:", attempt.getVerificationCode(), 215);
+        JPanel body = new JPanel();
+        body.setBackground(UiTheme.BG);
+        body.setBorder(new EmptyBorder(20, 24, 20, 24));
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
 
-        JLabel lblCode = new JLabel("Enter Verification Code:");
-        lblCode.setBounds(50, 260, 180, 25);
-        add(lblCode);
+        JPanel summary = UiTheme.cardPanel();
+        summary.setLayout(new GridLayout(4, 2, 8, 8));
+        summary.setAlignmentX(Component.LEFT_ALIGNMENT);
+        addPair(summary, "Transaction Ref", attempt.getTransactionRef(), UiTheme.INK);
+        addPair(summary, "Meter / Month", attempt.getMeterNo() + "  •  " + attempt.getMonth(), UiTheme.INK);
+        addPair(summary, "Payment Method", attempt.getPaymentMethod(), UiTheme.INK);
+        addPair(summary, "Payable Amount", MoneyUtil.format(attempt.getAmount()), UiTheme.OK);
+        body.add(summary);
+        body.add(Box.createVerticalStrut(14));
+
+        // Demo OTP Banner
+        JPanel otpBanner = new JPanel(new BorderLayout());
+        otpBanner.setBackground(UiTheme.PRIMARY_SOFT);
+        otpBanner.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(147, 197, 253), 1, true),
+                new EmptyBorder(12, 16, 12, 16)));
+        otpBanner.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel otpLbl = new JLabel("Demo OTP Code");
+        otpLbl.setFont(UiTheme.FONT_BOLD);
+        otpLbl.setForeground(UiTheme.PRIMARY);
+        JLabel otpVal = new JLabel(attempt.getVerificationCode());
+        otpVal.setFont(new Font("Consolas", Font.BOLD, 20));
+        otpVal.setForeground(UiTheme.INK);
+        otpBanner.add(otpLbl, BorderLayout.WEST);
+        otpBanner.add(otpVal, BorderLayout.EAST);
+        body.add(otpBanner);
+        body.add(Box.createVerticalStrut(14));
+
+        JLabel inputLbl = new JLabel("Enter 6-Digit Verification Code");
+        inputLbl.setFont(UiTheme.FONT_BOLD);
+        inputLbl.setForeground(UiTheme.INK);
+        inputLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        body.add(inputLbl);
+        body.add(Box.createVerticalStrut(6));
 
         tfCode = new JTextField();
-        tfCode.setBounds(230, 260, 240, 25);
-        add(tfCode);
+        UiTheme.placeholder(tfCode, "Type the 6-digit Demo OTP code above");
+        tfCode.setFont(new Font("Consolas", Font.BOLD, 16));
+        tfCode.setAlignmentX(Component.LEFT_ALIGNMENT);
+        tfCode.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        body.add(tfCode);
+        body.add(Box.createVerticalStrut(18));
 
-        btnVerify = new JButton("Verify & Pay");
-        btnVerify.setBounds(50, 315, 130, 30);
-        btnVerify.setBackground(new Color(0, 128, 0));
-        btnVerify.setForeground(Color.WHITE);
-        btnVerify.addActionListener(this);
-        add(btnVerify);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        actions.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        btnFail = new JButton("Simulate Failure");
-        btnFail.setBounds(200, 315, 150, 30);
-        btnFail.setBackground(new Color(180, 40, 40));
-        btnFail.setForeground(Color.WHITE);
-        btnFail.addActionListener(this);
-        add(btnFail);
+        btnVerify = UiTheme.successButton("Verify & Pay");
+        btnVerify.addActionListener(e -> verify());
+        btnFail = UiTheme.dangerButton("Simulate Failure");
+        btnFail.addActionListener(e -> fail());
+        btnCancel = UiTheme.secondaryButton("Cancel");
+        btnCancel.addActionListener(e -> cancel());
 
-        btnCancel = new JButton("Cancel");
-        btnCancel.setBounds(370, 315, 100, 30);
-        btnCancel.setBackground(Color.DARK_GRAY);
-        btnCancel.setForeground(Color.WHITE);
-        btnCancel.addActionListener(this);
-        add(btnCancel);
+        actions.add(btnCancel);
+        actions.add(btnFail);
+        actions.add(btnVerify);
+        body.add(actions);
 
+        add(body, BorderLayout.CENTER);
+        getRootPane().setDefaultButton(btnVerify);
         setVisible(true);
     }
 
-    private void addRow(String label, String value, int y) {
-        JLabel l = new JLabel(label);
-        l.setFont(new Font("Tahoma", Font.BOLD, 13));
-        l.setBounds(50, y, 160, 22);
-        add(l);
-
-        JLabel v = new JLabel(value);
-        v.setFont(new Font("Tahoma", Font.PLAIN, 13));
-        v.setBounds(230, y, 280, 22);
-        add(v);
+    private static void addPair(JPanel p, String k, String v, Color valColor) {
+        JLabel kl = new JLabel(k);
+        kl.setFont(UiTheme.FONT_BOLD);
+        kl.setForeground(UiTheme.MUTED);
+        JLabel vl = new JLabel(v);
+        vl.setFont(UiTheme.FONT_BOLD);
+        vl.setForeground(valColor);
+        vl.setHorizontalAlignment(SwingConstants.RIGHT);
+        p.add(kl);
+        p.add(vl);
     }
 
-    @Override
-    public void actionPerformed(ActionEvent ae) {
-        try {
-            if (ae.getSource() == btnVerify) {
-                PaymentAttempt verified = paymentService.verifyPayment(
-                        attempt.getTransactionRef(), tfCode.getText());
-                MessageUtil.showInfo(this,
-                        "Payment Verified!\nRef: " + verified.getTransactionRef()
-                        + "\nVerified At: " + verified.getVerifiedAt()
-                        + "\nBill status is now Paid.");
-                setVisible(false);
-                new PayBill(meter);
-            } else if (ae.getSource() == btnFail) {
-                paymentService.failPayment(attempt.getTransactionRef(), "Simulated gateway decline");
-                MessageUtil.showError(this, "Payment Failed and logged. Bill remains Not Paid.");
-                setVisible(false);
-                new PayBill(meter);
-            } else {
-                paymentService.cancelPayment(attempt.getTransactionRef());
-                MessageUtil.showInfo(this, "Payment Cancelled. Bill remains Not Paid.");
-                setVisible(false);
-                new PayBill(meter);
-            }
-        } catch (EBSException e) {
-            MessageUtil.showError(this, e.getMessage());
-            setVisible(false);
-            new PayBill(meter);
-        }
+    private void verify() {
+        String code = tfCode.getText().trim();
+        setButtonsEnabled(false);
+        BackgroundTask.run(this,
+                () -> paymentService.verifyPayment(attempt.getTransactionRef(), code),
+                verified -> {
+                    MessageUtil.showInfo(this, "Payment Verified! Ref: " + verified.getTransactionRef() + "\nBill is now marked Paid.");
+                    dispose();
+                    new PayBill(meter);
+                },
+                () -> setButtonsEnabled(true));
+    }
+
+    private void fail() {
+        setButtonsEnabled(false);
+        BackgroundTask.run(this,
+                () -> paymentService.failPayment(attempt.getTransactionRef(), "Simulated gateway decline"),
+                failed -> {
+                    MessageUtil.showInfo(this, "Payment marked FAILED. Bill remains Not Paid.");
+                    dispose();
+                    new PayBill(meter);
+                },
+                () -> setButtonsEnabled(true));
+    }
+
+    private void cancel() {
+        setButtonsEnabled(false);
+        BackgroundTask.run(this,
+                () -> paymentService.cancelPayment(attempt.getTransactionRef()),
+                cancelled -> {
+                    MessageUtil.showInfo(this, "Payment cancelled. Bill remains Not Paid.");
+                    dispose();
+                    new PayBill(meter);
+                },
+                () -> setButtonsEnabled(true));
+    }
+
+    private void setButtonsEnabled(boolean enabled) {
+        btnVerify.setEnabled(enabled);
+        btnFail.setEnabled(enabled);
+        btnCancel.setEnabled(enabled);
     }
 }

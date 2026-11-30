@@ -12,6 +12,7 @@ import electricity.billing.system.model.Customer;
 import electricity.billing.system.model.Meter;
 import electricity.billing.system.model.PaymentAttempt;
 import electricity.billing.system.service.BillingService;
+import electricity.billing.system.ui.UiTheme;
 import electricity.billing.system.util.BackgroundTask;
 import electricity.billing.system.util.MessageUtil;
 import electricity.billing.system.util.MoneyUtil;
@@ -33,94 +34,97 @@ public class GenerateBill extends JFrame {
     private JComboBox<String> cbMeter;
     private final JComboBox<String> cbMonth;
     private final JTextArea area;
-    private final JButton btnLoad, btnPrint, btnClose;
+    private final JButton btnLoad;
 
     public GenerateBill(String meter) {
         super("Electricity Bill Receipt");
+        UiTheme.install();
         this.fixedMeter = meter == null ? "" : meter.trim();
         this.adminMode = this.fixedMeter.isEmpty();
 
-        setSize(620, 760);
+        setSize(660, 760);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setLayout(new BorderLayout(0, 8));
-        getContentPane().setBackground(new Color(248, 250, 252));
+        setLayout(new BorderLayout());
+        getContentPane().setBackground(UiTheme.BG);
 
-        JPanel topBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 10));
-        topBar.setBackground(new Color(15, 23, 42));
-        topBar.setBorder(new EmptyBorder(6, 12, 6, 12));
+        // Top Bar
+        JPanel top = new JPanel(new BorderLayout());
+        top.setBackground(UiTheme.SIDEBAR);
+        top.setBorder(new EmptyBorder(12, 18, 12, 18));
 
-        JLabel heading = new JLabel("Bill Receipt");
-        heading.setForeground(Color.WHITE);
-        heading.setFont(new Font("SansSerif", Font.BOLD, 16));
-        topBar.add(heading);
+        JLabel title = new JLabel("Itemized Bill Receipt");
+        title.setForeground(Color.WHITE);
+        title.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        top.add(title, BorderLayout.WEST);
+
+        JPanel pickers = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        pickers.setOpaque(false);
 
         JLabel lblMeter = new JLabel("Meter:");
         lblMeter.setForeground(new Color(203, 213, 225));
-        topBar.add(lblMeter);
+        pickers.add(lblMeter);
 
         if (adminMode) {
             cbMeter = new JComboBox<>();
-            cbMeter.setPreferredSize(new Dimension(130, 28));
-            topBar.add(cbMeter);
+            cbMeter.setPreferredSize(new Dimension(115, 30));
+            pickers.add(cbMeter);
         } else {
-            JLabel meterBadge = new JLabel(fixedMeter);
-            meterBadge.setForeground(new Color(56, 189, 248));
-            meterBadge.setFont(new Font("SansSerif", Font.BOLD, 14));
-            topBar.add(meterBadge);
+            JLabel badge = new JLabel(fixedMeter);
+            badge.setForeground(new Color(56, 189, 248));
+            badge.setFont(new Font("Consolas", Font.BOLD, 14));
+            pickers.add(badge);
         }
 
         JLabel lblMonth = new JLabel("Month:");
         lblMonth.setForeground(new Color(203, 213, 225));
-        topBar.add(lblMonth);
+        pickers.add(lblMonth);
 
         cbMonth = new JComboBox<>(Months.ALL.toArray(new String[0]));
-        cbMonth.setPreferredSize(new Dimension(130, 28));
-        topBar.add(cbMonth);
+        cbMonth.setPreferredSize(new Dimension(125, 30));
+        pickers.add(cbMonth);
 
-        btnLoad = new JButton("Load Bill");
-        btnLoad.setBackground(new Color(37, 99, 235));
-        btnLoad.setForeground(Color.WHITE);
+        btnLoad = UiTheme.primaryButton("Load");
         btnLoad.addActionListener(e -> loadSelectedBill());
-        topBar.add(btnLoad);
+        pickers.add(btnLoad);
 
-        add(topBar, BorderLayout.NORTH);
+        top.add(pickers, BorderLayout.EAST);
+        add(top, BorderLayout.NORTH);
+
+        // Receipt Paper Area
+        JPanel body = new JPanel(new BorderLayout(0, 12));
+        body.setBackground(UiTheme.BG);
+        body.setBorder(new EmptyBorder(16, 18, 16, 18));
 
         area = new JTextArea();
         area.setEditable(false);
-        area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        area.setFont(new Font("Consolas", Font.PLAIN, 13));
         area.setBackground(Color.WHITE);
-        area.setForeground(new Color(15, 23, 42));
+        area.setForeground(UiTheme.INK);
         area.setMargin(new Insets(18, 22, 18, 22));
-        area.setText("\n  Select a meter and month, then click 'Load Bill' to view or print the itemized receipt.");
+        area.setText("\n  Select a meter and month, then click 'Load' to view or print the itemized receipt.");
 
         JScrollPane scroll = new JScrollPane(area);
-        scroll.setBorder(new EmptyBorder(4, 14, 4, 14));
-        add(scroll, BorderLayout.CENTER);
+        scroll.setBorder(BorderFactory.createLineBorder(UiTheme.LINE));
+        body.add(scroll, BorderLayout.CENTER);
 
-        JPanel bottomBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 10));
-        bottomBar.setBackground(new Color(241, 245, 249));
-
-        btnPrint = new JButton("Print / Save PDF");
-        btnPrint.setBackground(new Color(15, 118, 110));
-        btnPrint.setForeground(Color.WHITE);
-        btnPrint.setFont(new Font("SansSerif", Font.BOLD, 13));
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        footer.setOpaque(false);
+        JButton btnPrint = UiTheme.successButton("Print / Save PDF");
+        btnPrint.setIcon(UiTheme.icon("print", 15, Color.WHITE));
         btnPrint.addActionListener(e -> printReceipt());
-        bottomBar.add(btnPrint);
-
-        btnClose = new JButton("Close");
+        JButton btnClose = UiTheme.secondaryButton("Close");
         btnClose.addActionListener(e -> dispose());
-        bottomBar.add(btnClose);
+        footer.add(btnPrint);
+        footer.add(btnClose);
+        body.add(footer, BorderLayout.SOUTH);
 
-        add(bottomBar, BorderLayout.SOUTH);
-
+        add(body, BorderLayout.CENTER);
         cbMonth.addActionListener(e -> loadSelectedBill());
 
         if (adminMode) {
             BackgroundTask.run(this, () -> new CustomerDAO().getAllMeterNumbers(), (List<String> meters) -> {
-                for (String m : meters) {
-                    cbMeter.addItem(m);
-                }
+                for (String m : meters) cbMeter.addItem(m);
                 if (!meters.isEmpty()) {
                     cbMeter.addActionListener(e -> loadSelectedBill());
                     loadSelectedBill();
@@ -148,15 +152,10 @@ public class GenerateBill extends JFrame {
 
         area.setText("\n  Loading bill receipt for Meter " + meterNo + " (" + month + ")...");
         btnLoad.setEnabled(false);
-
-        BackgroundTask.run(
-                this,
-                () -> buildBillText(meterNo, month),
-                text -> {
-                    area.setText(text);
-                    area.setCaretPosition(0);
-                },
-                () -> btnLoad.setEnabled(true));
+        BackgroundTask.run(this, () -> buildBillText(meterNo, month), text -> {
+            area.setText(text);
+            area.setCaretPosition(0);
+        }, () -> btnLoad.setEnabled(true));
     }
 
     private void printReceipt() {
@@ -165,8 +164,7 @@ public class GenerateBill extends JFrame {
             return;
         }
         try {
-            boolean done = area.print();
-            if (done) {
+            if (area.print()) {
                 MessageUtil.showInfo(this, "Bill receipt sent to printer successfully.");
             }
         } catch (PrinterException e) {
@@ -256,6 +254,7 @@ public class GenerateBill extends JFrame {
     }
 
     public static void main(String[] args) {
-        new GenerateBill("");
+        UiTheme.install();
+        SwingUtilities.invokeLater(() -> new GenerateBill(""));
     }
 }

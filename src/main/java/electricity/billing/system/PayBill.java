@@ -2,163 +2,158 @@ package electricity.billing.system;
 
 import electricity.billing.system.dao.BillDAO;
 import electricity.billing.system.dao.CustomerDAO;
-import electricity.billing.system.exception.EBSException;
 import electricity.billing.system.model.BillKey;
 import electricity.billing.system.model.BillRecord;
 import electricity.billing.system.model.Customer;
 import electricity.billing.system.model.PaymentAttempt;
 import electricity.billing.system.service.PaymentService;
+import electricity.billing.system.ui.UiTheme;
+import electricity.billing.system.util.BackgroundTask;
 import electricity.billing.system.util.MessageUtil;
 import electricity.billing.system.util.MoneyUtil;
 import electricity.billing.system.util.Months;
 import java.awt.*;
-import java.awt.event.*;
 import java.util.Optional;
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
-public class PayBill extends JFrame implements ActionListener {
+public class PayBill extends JFrame {
 
-    Choice cmonth, cmethod;
-    JButton pay, back;
-    String meter;
-    JLabel labelunits, labeltotalbill, labelstatus;
     private final BillDAO billDAO = new BillDAO();
     private final PaymentService paymentService = new PaymentService();
+    private final String meter;
+
+    private final JComboBox<String> cbMonth;
+    private final JComboBox<String> cbMethod;
+    private final JLabel lblName = new JLabel("Loading...");
+    private final JLabel lblUnits = new JLabel("-");
+    private final JLabel lblTotal = new JLabel("-");
+    private final JLabel lblStatus = new JLabel("-");
+    private final JButton btnPay;
     private BillRecord currentBill;
 
-    PayBill(String meter) {
+    public PayBill(String meter) {
+        super("Pay Electricity Bill — Meter " + meter);
+        UiTheme.install();
         this.meter = meter;
-        setLayout(null);
-        setBounds(300, 150, 900, 600);
 
-        JLabel heading = new JLabel("Electricity Bill Payment");
-        heading.setFont(new Font("Tahoma", Font.BOLD, 24));
-        heading.setBounds(120, 5, 400, 30);
-        add(heading);
+        setSize(560, 520);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setLayout(new BorderLayout());
+        getContentPane().setBackground(UiTheme.BG);
 
-        addLabel("Meter Number", 35, 80);
-        JLabel meternumber = addValue(meter, 300, 80);
+        add(UiTheme.headerBar("Pay Electricity Bill", "Select billing month & method to initiate OTP verification"), BorderLayout.NORTH);
 
-        addLabel("Name", 35, 130);
-        JLabel labelname = addValue("", 300, 130);
+        JPanel body = new JPanel(new BorderLayout(0, 14));
+        body.setBackground(UiTheme.BG);
+        body.setBorder(new EmptyBorder(20, 24, 20, 24));
 
-        addLabel("Month", 35, 180);
-        cmonth = new Choice();
-        cmonth.setBounds(300, 180, 200, 20);
-        Months.fill(cmonth);
-        add(cmonth);
+        JPanel card = UiTheme.cardPanel();
+        card.setLayout(new GridBagLayout());
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.insets = new Insets(7, 6, 7, 6);
+        gc.fill = GridBagConstraints.HORIZONTAL;
 
-        addLabel("Payment Method", 35, 230);
-        cmethod = new Choice();
-        cmethod.add("UPI / Paytm");
-        cmethod.add("Debit / Credit Card");
-        cmethod.add("Net Banking");
-        cmethod.setBounds(300, 230, 200, 20);
-        add(cmethod);
+        addRow(card, gc, 0, "Meter Number", boldLabel(meter, UiTheme.PRIMARY));
+        addRow(card, gc, 1, "Customer Name", lblName);
 
-        addLabel("Units", 35, 280);
-        labelunits = addValue("", 300, 280);
+        cbMonth = new JComboBox<>(Months.ALL.toArray(new String[0]));
+        cbMonth.addActionListener(e -> loadBillForSelectedMonth());
+        addRow(card, gc, 2, "Billing Month", cbMonth);
 
-        addLabel("Total Bill", 35, 330);
-        labeltotalbill = addValue("", 300, 330);
+        cbMethod = new JComboBox<>(new String[] {"UPI", "Net Banking", "Debit / Credit Card", "Paytm"});
+        addRow(card, gc, 3, "Payment Method", cbMethod);
 
-        addLabel("Status", 35, 380);
-        labelstatus = addValue("", 300, 380);
-        labelstatus.setForeground(Color.RED);
+        addRow(card, gc, 4, "Units Consumed", lblUnits);
+        lblTotal.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        lblTotal.setForeground(UiTheme.INK);
+        addRow(card, gc, 5, "Total Payable", lblTotal);
 
-        try {
-            Optional<Customer> customer = new CustomerDAO().findById(meter);
-            customer.ifPresent(c -> labelname.setText(c.getName()));
-        } catch (EBSException e) {
-            MessageUtil.showError(this, e);
-        }
-        loadBill(cmonth.getSelectedItem());
+        lblStatus.setFont(UiTheme.FONT_BOLD);
+        addRow(card, gc, 6, "Bill Status", lblStatus);
 
-        cmonth.addItemListener(ae -> loadBill(cmonth.getSelectedItem()));
+        body.add(card, BorderLayout.CENTER);
 
-        pay = new JButton("Proceed to Verify");
-        pay.setBackground(Color.BLACK);
-        pay.setForeground(Color.WHITE);
-        pay.setBounds(80, 450, 160, 28);
-        pay.addActionListener(this);
-        add(pay);
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        footer.setOpaque(false);
+        btnPay = UiTheme.successButton("Proceed to Verify (OTP)");
+        btnPay.addActionListener(e -> initiatePayment());
+        JButton btnClose = UiTheme.secondaryButton("Close");
+        btnClose.addActionListener(e -> dispose());
+        footer.add(btnClose);
+        footer.add(btnPay);
+        body.add(footer, BorderLayout.SOUTH);
 
-        back = new JButton("Back");
-        back.setBackground(Color.BLACK);
-        back.setForeground(Color.WHITE);
-        back.setBounds(260, 450, 100, 28);
-        back.addActionListener(this);
-        add(back);
+        add(body, BorderLayout.CENTER);
 
-        getContentPane().setBackground(Color.WHITE);
-        ImageIcon i1 = new ImageIcon(Splash.class.getClassLoader().getResource("icon/bill.png"));
-        Image i2 = i1.getImage().getScaledInstance(420, 240, Image.SCALE_SMOOTH);
-        JLabel image = new JLabel(new ImageIcon(i2));
-        image.setBounds(480, 140, 420, 240);
-        add(image);
+        BackgroundTask.run(this, () -> new CustomerDAO().findById(meter),
+                (Optional<Customer> c) -> lblName.setText(c.map(Customer::getName).orElse("Unknown Customer")));
 
+        loadBillForSelectedMonth();
         setVisible(true);
     }
 
-    private JLabel addLabel(String text, int x, int y) {
-        JLabel lbl = new JLabel(text);
-        lbl.setBounds(x, y, 200, 20);
-        add(lbl);
-        return lbl;
+    private static JLabel boldLabel(String text, Color color) {
+        JLabel l = new JLabel(text);
+        l.setFont(UiTheme.FONT_BOLD);
+        l.setForeground(color);
+        return l;
     }
 
-    private JLabel addValue(String text, int x, int y) {
-        JLabel lbl = new JLabel(text);
-        lbl.setBounds(x, y, 200, 20);
-        add(lbl);
-        return lbl;
+    private static void addRow(JPanel panel, GridBagConstraints gc, int row, String label, JComponent comp) {
+        gc.gridy = row;
+        gc.gridx = 0; gc.weightx = 0.38;
+        JLabel l = new JLabel(label);
+        l.setFont(UiTheme.FONT_BOLD);
+        l.setForeground(UiTheme.MUTED);
+        panel.add(l, gc);
+
+        gc.gridx = 1; gc.weightx = 0.62;
+        panel.add(comp, gc);
     }
 
-    private void loadBill(String month) {
-        try {
-            currentBill = billDAO.findById(new BillKey(meter, month)).orElse(null);
-        } catch (EBSException e) {
-            currentBill = null;
-            MessageUtil.showError(this, e);
-        }
-        if (currentBill == null) {
-            labelunits.setText("-");
-            labeltotalbill.setText("-");
-            labelstatus.setText("No Bill");
-            labelstatus.setForeground(Color.GRAY);
-        } else {
-            labelunits.setText(String.valueOf(currentBill.getUnits()));
-            labeltotalbill.setText(MoneyUtil.format(currentBill.getTotalBill()));
-            labelstatus.setText(currentBill.getStatus());
-            labelstatus.setForeground(currentBill.isPaid() ? new Color(0, 128, 0) : Color.RED);
-        }
-    }
-
-    @Override
-    public void actionPerformed(ActionEvent ae) {
-        if (ae.getSource() == pay) {
+    private void loadBillForSelectedMonth() {
+        String month = (String) cbMonth.getSelectedItem();
+        if (month == null) return;
+        btnPay.setEnabled(false);
+        BackgroundTask.run(this, () -> billDAO.findById(new BillKey(meter, month)).orElse(null), bill -> {
+            currentBill = bill;
             if (currentBill == null) {
-                MessageUtil.showError(this, "There is no bill for " + cmonth.getSelectedItem() + ".");
-                return;
+                lblUnits.setText("-");
+                lblTotal.setText("-");
+                lblStatus.setText("No bill generated");
+                lblStatus.setForeground(UiTheme.MUTED);
+                btnPay.setEnabled(false);
+            } else {
+                lblUnits.setText(currentBill.getUnits() + " kWh");
+                lblTotal.setText(MoneyUtil.format(currentBill.getTotalBill()));
+                lblStatus.setText(currentBill.getStatus());
+                lblStatus.setForeground(currentBill.isPaid() ? UiTheme.OK : UiTheme.WARN);
+                btnPay.setEnabled(!currentBill.isPaid());
             }
-            if (currentBill.isPaid()) {
-                MessageUtil.showInfo(this, "This bill is already paid.");
-                return;
-            }
-            try {
-                PaymentAttempt attempt = paymentService.initiatePayment(
-                        meter, currentBill.getMonth(), cmethod.getSelectedItem());
-                setVisible(false);
-                new Paytm(meter, attempt);
-            } catch (EBSException e) {
-                MessageUtil.showError(this, e.getMessage());
-            }
-        } else {
-            setVisible(false);
+        });
+    }
+
+    private void initiatePayment() {
+        if (currentBill == null || currentBill.isPaid()) {
+            MessageUtil.showError(this, "No unpaid bill selected.");
+            return;
         }
+        String month = (String) cbMonth.getSelectedItem();
+        String method = (String) cbMethod.getSelectedItem();
+        btnPay.setEnabled(false);
+        BackgroundTask.run(this,
+                () -> paymentService.initiatePayment(meter, month, method),
+                (PaymentAttempt attempt) -> {
+                    dispose();
+                    new Paytm(meter, attempt);
+                },
+                () -> btnPay.setEnabled(currentBill != null && !currentBill.isPaid()));
     }
 
     public static void main(String[] args) {
-        new PayBill("");
+        UiTheme.install();
+        SwingUtilities.invokeLater(() -> new PayBill(""));
     }
 }
