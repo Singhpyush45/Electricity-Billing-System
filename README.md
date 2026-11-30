@@ -11,31 +11,38 @@ A full-stack **Electricity Billing & Payment Management System** built in **Java
 
 ---
 
-## Key Highlights
+## Project Team (Galgotias University)
 
-* **Dual Interface, Single Backend:** Run as a native desktop console (`mvn compile exec:java`) or an embedded Tomcat web portal (`mvn compile exec:java -Pweb`) sharing the exact same DAO, billing, security, and payment services.
-* **Modern Desktop UI (FlatLaf 3.5):** Dark-slate gradient splash screen, split-card authentication with password reveal, live sidebar KPI dashboard, vector iconography, status pill badges, and live-searchable tables across every screen.
-* **Interactive Web Analytics Portal:** SaaS-style sidebar dashboard with KPI cards, an offline-safe **SVG Monthly Revenue & Consumption Bar Chart**, a **Collection Health Donut Chart**, instant filtering, and print/PDF receipts.
-* **BCrypt Authentication & Session Security:** Zero plaintext passwords — all credentials are hashed with `jBCrypt` and protected in the web layer by `AuthFilter` (`401 Unauthorized` on unauthenticated `/api/*` requests).
-* **Exact `BigDecimal` Tariff Engine:** Polymorphic `Billable` / `Bill` hierarchy supporting `Normal` and `Industrial` tariffs with itemized charge breakdowns and zero floating-point rounding drift.
-* **Two-Step OTP Payment Verification & Audit Trail:** Payments start in `PENDING` state and only mark a bill `Paid` after OTP verification. Every `PENDING`, `FAILED`, `CANCELLED`, and `VERIFIED` attempt is logged with failure reasons and timestamps in `payment_attempt`.
-* **Concurrency & Duplicate Protection:** Composite database uniqueness on `(meter_no, month)` verified under a 10-thread concurrency test (`DuplicateBillException` / HTTP `409 Conflict`).
-* **Automated CI Pipeline:** 13 JUnit 5 unit, DAO, concurrency, and live embedded-Tomcat HTTP integration tests executed automatically on every push via GitHub Actions.
+| Name | Admission / Roll Number | Key Contribution |
+| :--- | :--- | :--- |
+| **Rahul Pratap Singh** | `25SCSE1010427` | Core Architecture, Maven Migration, FlatLaf Desktop UI, Jakarta Servlets & CI |
+| **Pawanee Srivastava** | `25SCSE1010457` | Billing Engine (`BigDecimal` Tariffs), Printable Receipts & Validation |
+| **Aman Ishwar** | `25SCSE1010411` | MySQL Schema Normalization, DAO Layer, BCrypt Security & OTP Payment Flow |
+| **Ritika Singh** | `25SCSE1010466` | JUnit 5 & Concurrency Test Suite, Servlet API Testing & Documentation |
 
 ---
 
-## Review 2 Engineering Upgrades (Before vs. After)
+## Review 1 Feedback — How All 8 Comments Were Fixed
 
-| Area | Before (Legacy) | After (v2.0) |
-| :--- | :--- | :--- |
-| **Build & Structure** | NetBeans Ant (`build.xml`), flat `src/` | Standard Maven project (`pom.xml`) with layered packages & GitHub Actions CI |
-| **Password Security** | Plaintext passwords stored in MySQL | Salted **BCrypt** hashes (`PasswordHasher`) + session-guarded `AuthFilter` |
-| **Credentials** | Hardcoded DB credentials in repo | Externalized `db.properties` (git-ignored) + `db.properties.example` template |
-| **Financial Math & Schema** | `VARCHAR` amounts & `double` math | `INT` units, `DECIMAL(10,2)` bills, `BigDecimal` calculations (`MoneyUtil`) |
-| **Payment Workflow** | Direct update to `Paid` without check | 2-step OTP verification (`initiate` -> `verify`/`fail`/`cancel`) + full audit table |
-| **Duplicate Billing** | Allowed duplicate monthly bills | Enforced `(meter_no, month)` constraint + 10-thread concurrency test |
-| **Web Layer** | Desktop-only Swing app | Embedded Tomcat 10.1 + 4 Jakarta Servlets + interactive analytics portal |
-| **Desktop UI & Receipts** | Basic AWT `Choice`, unprintable bills | FlatLaf 3.5 sidebar KPI dashboard + itemized printable/PDF receipts |
+| # | Review 1 Comment | How It Was Fixed in v2.0 |
+| :---: | :--- | :--- |
+| **1** | Do not mark bills as paid until payment is verified | Implemented 2-step OTP verification (`PaymentService.initiatePayment()` -> `verifyPayment()`). Bills stay `Not Paid` on wrong OTP, `failPayment()`, or `cancelPayment()`. |
+| **2** | Replace plaintext passwords with BCrypt or Argon2id | Added `PasswordHasher` using `jBCrypt 0.4`. All Admin and Customer passwords are salted and hashed (`$2a$...`) in `login.password_hash`. |
+| **3** | Enforce uniqueness on meter/month bill combinations | Added composite `UNIQUE (meter_no, month)` constraint in `ebs_schema.sql`, synchronized `BillingService`, custom `DuplicateBillException`, and HTTP `409 Conflict`. |
+| **4** | Store usage as integers and money as `DECIMAL` / `BigDecimal` | Migrated `bill.units` to `INT` and `bill.totalbill` to `DECIMAL(10,2)`. Refactored `Bill`, `NormalBill`, `IndustrialBill`, and `MoneyUtil` to use exact `BigDecimal`. |
+| **5** | Remove database passwords from committed configuration | Removed hardcoded/committed `db.properties`, added `db.properties` to `.gitignore`, and provided a safe `src/main/resources/db.properties.example` template + env var support. |
+| **6** | Replace machine-specific JAR paths with portable build | Migrated from NetBeans Ant (`build.xml`) to standard Apache Maven (`pom.xml`) with automatic dependency resolution and desktop/web exec profiles. |
+| **7** | Test bill calculations, tariff selection, duplicates & rollback | Built a 13-test JUnit 5 suite on an isolated in-memory H2 DB covering tariffs, duplicate blocking, rollback/OTP failure, 10-thread concurrency, and live Servlet HTTP calls. |
+| **8** | Store payment attempts, verification status & timestamps | Added `payment_attempt` table (`transaction_ref`, `amount`, `payment_method`, `status`, `failure_reason`, `attempted_at`, `verified_at`) + Swing & Web Audit Log views. |
+
+---
+
+## Review 2 Marking Rubric Coverage
+
+* **Servlet Implementation (10 Marks):** Embedded Apache Tomcat 10.1 (`WebServerLauncher`), `WEB-INF/web.xml`, session-guard `AuthFilter` (`401` on unauthorized `/api/*`), and 4 JSON REST Servlets (`AuthServlet`, `CustomerServlet`, `BillServlet`, `PaymentServlet`) powering `src/main/webapp/index.html`.
+* **Code Quality, Execution & Testing (5 / 10 Marks):** Clean layered packages (`model`, `billing`, `dao`, `service`, `security`, `ui`, `web`, `exception`, `util`), `PreparedStatement` everywhere, non-blocking `SwingWorker` (`BackgroundTask`), and **13/13 automated JUnit 5 tests passing**.
+* **Teamwork & Collaboration (5 Marks):** Clear modular ownership across backend, database, security, UI, testing, and documentation, tracked in a public GitHub repository with automated CI.
+* **Innovation / Extra Effort (2 Marks):** FlatLaf 3.5 desktop UI overhaul with custom vector icons & status pill badges, offline-safe interactive **SVG Revenue/Units Bar Chart & Collection Health Donut** on the web portal, printable/PDF itemized receipts, 10-thread concurrency testing, and **GitHub Actions CI**.
 
 ---
 
@@ -45,9 +52,9 @@ A full-stack **Electricity Billing & Payment Management System** built in **Java
 | :--- | :--- |
 | **Language & Build** | Java 17, Apache Maven |
 | **Desktop GUI** | Java Swing, FlatLaf `3.5.4`, `SwingWorker` (`BackgroundTask`) |
-| **Web & REST API** | Embedded Apache Tomcat `10.1.34` (Jakarta Servlet 6.0), Gson `2.11.0`, Vanilla HTML/CSS/SVG |
+| **Web & REST API** | Embedded Apache Tomcat `10.1.34` (Jakarta Servlet 6.0), Gson `2.11.0`, HTML/CSS/SVG |
 | **Database** | MySQL 8.0 (`mysql-connector-j 8.4.0`), H2 `2.3.232` (in-memory test DB) |
-| **Security** | `jBCrypt 0.4`, `PreparedStatement` parameterized queries, Servlet `HttpSession` + `AuthFilter` |
+| **Security** | `jBCrypt 0.4`, `PreparedStatement`, Servlet `HttpSession` + `AuthFilter` |
 | **Testing & CI** | JUnit Jupiter `5.11.3`, Java `HttpClient` integration tests, GitHub Actions |
 
 ---
@@ -71,11 +78,11 @@ Electricity-Billing-System/
 |   |   |-- ui/                          # UiTheme (FlatLaf setup, design tokens, vector icons, pill badge renderer)
 |   |   |-- util/                        # BackgroundTask, MoneyUtil, Months, TableModelBuilder, Validator, MessageUtil
 |   |   |-- web/                         # WebServerLauncher, AuthFilter, AuthServlet, CustomerServlet, BillServlet, PaymentServlet
-|   |   `-- *.java                       # Swing UI frames (Splash, Login, Signup, Project, NewCustomer, MeterInfo,
-|   |                                    #   CalculateBill, GenerateBill, PayBill, Paytm, PaymentHistory, etc.)
+|   |   `-- *.java                       # Modernized FlatLaf Swing frames (Splash, Login, Signup, Project, NewCustomer,
+|   |                                    #   MeterInfo, CalculateBill, GenerateBill, PayBill, Paytm, PaymentHistory, etc.)
 |   |-- resources/
 |   |   |-- db.properties.example        # Safe configuration template
-|   |   `-- icon/                        # Legacy bundled icon assets
+|   |   `-- icon/                        # Bundled icon assets
 |   `-- webapp/
 |       |-- WEB-INF/web.xml              # Servlet 6.0 & AuthFilter deployment descriptor
 |       `-- index.html                   # Interactive Web Portal with SVG Revenue/Units & Donut charts
@@ -87,17 +94,6 @@ Electricity-Billing-System/
     |-- service/BillingConcurrencyTest.java
     `-- web/ServletApiIntegrationTest.java
 ```
-
----
-
-## Database Schema Overview
-
-* **`login`** — Stores `username`, BCrypt `password_hash`, `role` (`Admin` / `Customer`), and linked `meter_no`.
-* **`customer`** — Consumer profile (`meter_no` PK, name, address, city, state, email, phone).
-* **`meter_info`** — Hardware & tariff metadata (`meter_no` FK, location, meter type, phase code, `bill_type`, billing cycle days).
-* **`tax`** — Configurable tariff rates (`cost_per_unit`, `meter_rent`, `service_charge`, `service_tax`, `swacch_bharat_cess`, `fixed_tax`).
-* **`bill`** — Monthly bills with composite uniqueness on `(meter_no, month)`, `INT` units, `DECIMAL(10,2)` total, and `Paid` / `Not Paid` status.
-* **`payment_attempt`** — Full payment audit trail storing `transaction_ref`, amount, method, OTP verification code, status (`PENDING`, `VERIFIED`, `FAILED`, `CANCELLED`), `failure_reason`, `attempted_at`, and `verified_at`.
 
 ---
 
@@ -126,46 +122,36 @@ All `/api/*` routes (except `/api/auth/login`) are protected by `AuthFilter` and
 ## Setup & Running Locally
 
 ### Prerequisites
-* **JDK 17+**
-* **Apache Maven 3.9+**
-* **MySQL Server 8.0+**
+* **JDK 17+**, **Apache Maven 3.9+**, **MySQL Server 8.0+**
 
-### 1. Initialize the MySQL Database
+### 1. Initialize MySQL Database
 ```sql
 SOURCE ebs_schema.sql;
 ```
 
 ### 2. Configure Database Credentials
-Copy `src/main/resources/db.properties.example` to `db.properties` in the project root and set your local MySQL password:
+Copy `src/main/resources/db.properties.example` to `db.properties` in the project root and set your MySQL password:
 ```properties
 db.url=jdbc:mysql://localhost:3306/ebs?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata
 db.username=root
 db.password=YOUR_MYSQL_PASSWORD
 ```
-*(Alternatively, set `EBS_DB_URL`, `EBS_DB_USER`, and `EBS_DB_PASSWORD` environment variables.)*
 
 ### 3. Run Automated JUnit 5 Tests (No MySQL Required — Uses In-Memory H2)
 ```bash
 mvn clean test
 ```
 
-### 4. Launch the Desktop Application (FlatLaf Swing Console)
+### 4. Launch Desktop Application (FlatLaf Swing Console)
 ```bash
 mvn compile exec:java
 ```
 
-### 5. Launch the Web Portal (Embedded Tomcat on Port 8080)
+### 5. Launch Web Portal (Embedded Tomcat on Port 8080)
 ```bash
 mvn compile exec:java -Pweb
 ```
-Open **`http://localhost:8080`** in your browser.
-
-### Default Admin Credentials
-* **Username:** `admin`
-* **Password:** `Admin@123`
-* **Role:** `Admin`
-
-> **Customer Signup Flow:** First register a new customer as Admin (**New Customer -> Meter Setup**) to generate their 6-digit meter number. The customer can then activate their login credentials via **Create Account -> Customer** using that meter number.
+Open **`http://localhost:8080`** in your browser. Default Admin: **`admin`** / **`Admin@123`**.
 
 ---
 
@@ -176,5 +162,5 @@ Open **`http://localhost:8080`** in your browser.
 | `BillCalculationAndTariffTest` | 3 | Exact `BigDecimal` Normal & Industrial tariff math and itemized breakdown |
 | `DuplicatePreventionAndTransactionTest` | 3 | Duplicate bill rejection, OTP mismatch keeps bill `Not Paid`, valid OTP marks `Paid` |
 | `PasswordHasherTest` | 1 | BCrypt salting, hash format, and positive/negative password verification |
-| `BillingConcurrencyTest` | 1 | 10 concurrent threads racing on the same `(meter, month)` — exactly 1 succeeds, 9 hit `DuplicateBillException` |
-| `ServletApiIntegrationTest` | 5 | Live Embedded Tomcat HTTP tests for `401` AuthFilter, customer/bill creation, `409` duplicate check, receipt API, OTP payment flow, and logout |
+| `BillingConcurrencyTest` | 1 | 10 concurrent threads racing on `(meter, month)` — 1 succeeds, 9 hit `DuplicateBillException` |
+| `ServletApiIntegrationTest` | 5 | Live Embedded Tomcat HTTP tests (`401` AuthFilter, customer/bill creation, `409` duplicate, receipt, OTP flow, logout) |
