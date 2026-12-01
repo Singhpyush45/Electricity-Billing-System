@@ -124,9 +124,12 @@
     @media (max-width: 960px) { .analytics-grid { grid-template-columns: 1fr; } }
     @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } aside { flex-direction: row; flex-wrap: wrap; align-items: center; } .sidebar-footer { margin-top: 0; border: none; padding: 0; } }
     @media print {
-      body * { visibility: hidden; }
-      #receiptModal, #receiptModal * { visibility: visible; }
-      #receiptModal { position: static; background: none; padding: 0; }
+      @page { margin: 12mm; }
+      body { background: #fff !important; min-height: 0 !important; }
+      body > *:not(#receiptModal) { display: none !important; }
+      #receiptModal { position: static !important; display: block !important; background: none !important; backdrop-filter: none !important; padding: 0 !important; }
+      #receiptModal .modal { box-shadow: none !important; max-width: 100% !important; max-height: none !important; overflow: visible !important; padding: 0 !important; border-radius: 0 !important; }
+      .receipt-box { border: 1px solid #cbd5e1 !important; background: #fff !important; }
       .no-print { display: none !important; }
     }
   </style>
