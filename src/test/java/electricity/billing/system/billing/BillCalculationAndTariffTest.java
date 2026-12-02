@@ -1,4 +1,4 @@
- Automated JUnit 5 Tariff & Rounding Verification - Implemented by Ritika Singh (25SCSE1010466)
+// Automated JUnit 5 Tariff & Rounding Verification - Implemented by Ritika Singh (25SCSE1010466)
 package electricity.billing.system.billing;
 
 import electricity.billing.system.model.TaxRate;
